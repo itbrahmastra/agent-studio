@@ -13,13 +13,15 @@
       "description": "Analyzes code for SQL injection, AST vulnerabilities, and quality flaws.",
       "instruction": "Analyze the submitted code pull request for syntax, performance, and security vulnerabilities (specifically SQL injection, command execution, and unsanitized inputs). At the end of your analysis, issue an explicit VERDICT line: 'VERDICT: VULNERABILITY_FOUND' or 'VERDICT: CLEAN'.",
       "tools": [],
-      "output_key": "audit_findings"
+      "output_key": "audit_findings",
+      "_unlinked": false
     },
     {
       "id": "policy_router",
       "type": "router",
       "description": "Evaluates audit findings and branches conditionally.",
-      "instruction": "# Inspects upstream output and prints the route\nfindings = str(node_input).upper()\nif 'VULNERABILITY' in findings or 'FAIL' in findings or 'CRITICAL' in findings:\n    print('REMEDIATE')\nelse:\n    print('APPROVE')"
+      "instruction": "# Inspects upstream output and prints the route\nfindings = str(node_input).upper()\nif 'VULNERABILITY' in findings or 'FAIL' in findings or 'CRITICAL' in findings:\n    print('REMEDIATE')\nelse:\n    print('APPROVE')",
+      "_unlinked": false
     },
     {
       "id": "patch_remediation_architect",
@@ -28,13 +30,15 @@
       "description": "Generates hardened, parameterized refactoring patch.",
       "instruction": "Based on the security audit findings:\n{audit_findings?}\n\nProduce a complete, secure refactored code patch. Use parameterized queries, input validation, and proper error handling.",
       "tools": [],
-      "output_key": "remediation_patch"
+      "output_key": "remediation_patch",
+      "_unlinked": false
     },
     {
       "id": "qa_human_signoff",
       "type": "hitl",
       "description": "Human-in-the-loop review of the security remediation patch.",
-      "instruction": "Human review required: Inspect and approve the security remediation patch before deploying."
+      "instruction": "Human review required: Inspect and approve the security remediation patch before deploying.",
+      "_unlinked": false
     },
     {
       "id": "deployment_synthesizer",
@@ -43,7 +47,8 @@
       "description": "Generates deployment changelog and release plan.",
       "instruction": "Summarize the final code review status and deployment verification plan. State clearly whether the change passed automatically or underwent remediation.",
       "tools": [],
-      "output_key": "deployment_summary"
+      "output_key": "deployment_summary",
+      "_unlinked": false
     }
   ],
   "edges": [
@@ -74,5 +79,6 @@
       "target": "deployment_synthesizer"
     }
   ],
-  "updated_at": "2026-12-23 12:00 UTC"
+  "updated_at": "2026-12-23 18:52 UTC",
+  "workflow_name": "code_review_security_gate"
 }

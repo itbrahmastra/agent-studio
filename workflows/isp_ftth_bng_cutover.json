@@ -39,28 +39,6 @@
       "type": "hitl",
       "instruction": "NOC Shift Lead: Review parallel BNG capacity & optical SLA checks before authorizing fiber drain.",
       "_unlinked": false
-    },
-    {
-      "id": "node_5",
-      "type": "agent",
-      "model": "gemini-3.8-flash",
-      "instruction": "Analyze ISP telemetry.",
-      "tools": [
-        "lookup_network_topology"
-      ],
-      "output_key": "node_5_out",
-      "_unlinked": true
-    },
-    {
-      "id": "node_6",
-      "type": "agent",
-      "model": "gemini-3.8-flash",
-      "instruction": "Analyze ISP telemetry.",
-      "tools": [
-        "lookup_network_topology"
-      ],
-      "output_key": "node_6_out",
-      "_unlinked": true
     }
   ],
   "edges": [
@@ -86,5 +64,5 @@
     }
   ],
   "workflow_name": "isp_ftth_bng_cutover",
-  "updated_at": "2026-12-21 14:30 UTC"
+  "updated_at": "2026-12-23 18:56 UTC"
 }

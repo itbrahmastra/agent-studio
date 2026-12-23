@@ -457,6 +457,88 @@
         stroke: #94a3b8;
         stroke-width: 2;
       }
+      .exec-view-pipeline { display: block; }
+      .exec-view-pipeline #chatPanel { display: none !important; }
+      .exec-view-chat { display: block; }
+      .exec-view-chat #runPipeline { display: none !important; }
+      .exec-view-split { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+      @media (max-width: 900px) {
+        .exec-view-split { grid-template-columns: 1fr; }
+      }
+      .chat-panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        max-height: 720px;
+        overflow: hidden;
+      }
+      .chat-panel-header {
+        padding: 11px 16px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        color: var(--text);
+      }
+      .chat-feed-body {
+        padding: 14px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 1;
+        background: var(--bg);
+      }
+      .chat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 3.5px solid var(--blue);
+        border-radius: 8px;
+        padding: 10px 14px;
+        color: var(--text);
+        font-size: 12.5px;
+        word-break: break-word;
+      }
+      .chat-card.system {
+        border: none;
+        background: transparent;
+        padding: 2px 6px;
+        font-size: 11px;
+        color: var(--muted);
+        font-style: italic;
+      }
+      .chat-card.tool {
+        border-left-color: #8b5cf6;
+        background: rgba(139, 92, 246, 0.08);
+        border-color: rgba(139, 92, 246, 0.25);
+        font-size: 11.5px;
+        color: var(--text);
+      }
+      .chat-card.guard {
+        border-left-color: var(--amber);
+        background: rgba(245, 158, 11, 0.08);
+        border-color: rgba(245, 158, 11, 0.25);
+        font-size: 11.5px;
+        color: var(--text);
+      }
+      .chat-card .author {
+        font-weight: 700;
+        color: var(--blue);
+        margin-bottom: 4px;
+        font-size: 11.5px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .chat-card .content {
+        color: var(--text);
+        white-space: pre-wrap;
+        line-height: 1.5;
+      }
       .card.active .badge.status {
         background: #dbeafe;
         color: #1d4ed8;
@@ -1022,9 +1104,11 @@
 
         <div class="dag-wrapper hidden" id="customDagWrapper">
           <div class="dag-header">
-            <span
-              ><strong>DYNAMIC MULTI-AGENT WORKFLOW DAG TOPOLOGY</strong></span
-            ><span class="runStateLabel">IDLE</span>
+            <span><strong>DYNAMIC MULTI-AGENT WORKFLOW DAG TOPOLOGY</strong></span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-secondary" style="padding:3px 9px;font-size:11px;" onclick="window.resetCanvasPositions('customDagSvg')">⚡ Auto-Align Canvas</button>
+              <span class="runStateLabel">IDLE</span>
+            </div>
           </div>
           <svg id="customDagSvg"></svg>
         </div>
@@ -1275,46 +1359,32 @@
             );
           "
         ></div>
-        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 14px">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:14px 0 10px; flex-wrap:wrap; gap:8px;">
+          <strong style="font-size:14px;">Execution Stream</strong>
+          <div class="tabs" style="background:var(--surface); border:1px solid var(--border); padding:3px; border-radius:8px;">
+            <button class="tab-btn active" id="btnModePipeline" onclick="setExecViewMode('pipeline')">🗂 Pipeline View</button>
+            <button class="tab-btn" id="btnModeSplit" onclick="setExecViewMode('split')">◫ Split View</button>
+            <button class="tab-btn" id="btnModeChat" onclick="setExecViewMode('chat')">💬 God Mode Feed</button>
+          </div>
+        </div>
+
+        <div id="execViewContainer" class="exec-view-pipeline">
           <div class="pipeline" id="runPipeline"></div>
-          <div
-            class="panel"
-            style="
-              display: flex;
-              flex-direction: column;
-              max-height: 800px;
-              overflow-y: auto;
-              padding: 12px;
-            "
-          >
-            <div
-              style="
-                font-size: 14px;
-                font-weight: 700;
-                margin-bottom: 12px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-              "
-            >
-              <span>🤖 God Mode Chat</span>
+          <div id="chatPanel" class="chat-panel">
+            <div class="chat-panel-header">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e;"></span>
+                <strong>God Mode Agent Chat Feed</strong>
+              </div>
               <button
                 class="btn btn-secondary"
-                style="padding: 4px 8px; font-size: 11px"
+                style="padding: 3px 9px; font-size: 11px"
                 onclick="document.getElementById('chatFeed').innerHTML = ''"
               >
                 Clear
               </button>
             </div>
-            <div
-              id="chatFeed"
-              style="
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-                font-size: 12.5px;
-              "
-            ></div>
+            <div id="chatFeed" class="chat-feed-body"></div>
           </div>
         </div>
       </section>
@@ -1502,8 +1572,11 @@
         </div>
         <div class="dag-wrapper" id="studioPreviewWrapper">
           <div class="dag-header">
-            <span><strong>LIVE GRAPH PREVIEW</strong></span
-            ><span>Click any node to select, connect, or delete</span>
+            <span><strong>LIVE GRAPH PREVIEW</strong></span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-secondary" style="padding:3px 9px;font-size:11px;" onclick="window.resetCanvasPositions('studioDagSvg')">⚡ Auto-Align Canvas</button>
+              <span style="font-size:11.5px;color:#94a3b8;">Click to select · Drag to arrange</span>
+            </div>
           </div>
           <svg id="studioDagSvg" style="width: 100%; height: 185px"></svg>
           <div id="studioSelectedBar" class="studio-sel-bar"></div>
@@ -2116,7 +2189,21 @@
         }
       }
 
-      let dragCtx = null;
+      function computeCurvedEdge(sX, sY, tX, tY) {
+        const dx = Math.max(30, Math.abs(tX - sX) * 0.45);
+        return `M${sX},${sY} C${sX + dx},${sY} ${tX - dx},${tY} ${tX},${tY}`;
+      }
+
+      window.resetCanvasPositions = function (svgId) {
+        window._nodePos = {};
+        if (svgId === "studioDagSvg" && window.editingWf) {
+          drawDynamicGraph("studioDagSvg", window.editingWf, "cdag-");
+        } else if (window.activeWf) {
+          drawDynamicGraph("customDagSvg", window.activeWf, "cdag-");
+        }
+        window.AegisUX?.toast?.("Canvas layout auto-aligned", "ok");
+      };
+
       function drawDynamicGraph(svgId, wf, idPrefix = "cdag-") {
         const svg = document.getElementById(svgId);
         if (!svg || !wf) return;
@@ -2144,32 +2231,37 @@
         const h = Math.max(180, maxRows * 68 + 30),
           w = Math.max(760, (maxCol + 1) * 195);
         svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-        // Preserve dragged positions if they exist in window._nodePos
+
+        // Maintain global node coordinate registry
         window._nodePos = window._nodePos || {};
         const pos = {};
         Object.entries(cols).forEach(([c, list]) => {
-          const defaultX = 20 + Number(c) * 185,
+          const defaultX = 25 + Number(c) * 190,
             stepY = h / (list.length + 1);
           list.forEach((n, i) => {
             const nw = n.id === "START" ? 70 : 145,
               nh = 46;
-            const px = window._nodePos[n.id]?.x ?? defaultX;
-            const py = window._nodePos[n.id]?.y ?? stepY * (i + 1) - nh / 2;
-            pos[n.id] = {
-              x: px,
-              y: py,
-              w: nw,
-              h: nh,
-              node: n,
-            };
+            let px = window._nodePos[n.id]?.x;
+            let py = window._nodePos[n.id]?.y;
+            if (typeof px !== "number" || isNaN(px) || px < 5 || px > w - nw - 5) {
+              px = defaultX;
+            }
+            if (typeof py !== "number" || isNaN(py) || py < 5 || py > h - nh - 5) {
+              py = Math.round(stepY * (i + 1) - nh / 2);
+            }
+            pos[n.id] = { x: px, y: py, w: nw, h: nh, node: n };
+            // Ensure every node is saved in window._nodePos so edges never fail
+            window._nodePos[n.id] = { x: px, y: py, w: nw, h: nh };
           });
         });
+
         let html = `<defs><marker id="arr-${svgId}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#64748b"/></marker></defs>`;
         edges.forEach((e) => {
           const a = pos[e.source],
             b = pos[e.target];
           if (a && b) {
-            html += `<path class="dag-edge ${e.when ? "cond" : ""}" id="edge-${e.source}-${e.target}" d="M${a.x + a.w},${a.y + a.h / 2} L${b.x - 2},${b.y + b.h / 2}" marker-end="url(#arr-${svgId})"/>`;
+            const dStr = computeCurvedEdge(a.x + a.w, a.y + a.h / 2, b.x - 2, b.y + b.h / 2);
+            html += `<path class="dag-edge ${e.when ? "cond" : ""}" id="edge-${e.source}-${e.target}" d="${dStr}" marker-end="url(#arr-${svgId})"/>`;
             if (e.when)
               html += `<text class="edge-label" id="label-${e.source}-${e.target}" x="${(a.x + a.w + b.x) / 2}" y="${(a.y + b.y + a.h) / 2 - 5}" text-anchor="middle" font-size="9" fill="#94a3b8">${e.when}</text>`;
           }
@@ -2189,7 +2281,7 @@
                       : p.node.type === "transform"
                         ? "Script"
                         : p.node.model || "Agent";
-          html += `<g class="dag-node ${p.node._unlinked ? "standalone" : ""} ${p.node.type || ""}" id="${idPrefix}${id}" transform="translate(${p.x},${p.y})" onmousedown="window.startNodeDrag(event, '${id}', '${svgId}')" style="cursor:grab;"><rect width="${p.w}" height="${p.h}"/><text class="title" x="${p.w / 2}" y="20" text-anchor="middle">${id.slice(0, 18)}</text><text class="sub" x="${p.w / 2}" y="35" text-anchor="middle">${sub.slice(0, 21)}</text></g>`;
+          html += `<g class="dag-node ${p.node._unlinked ? "standalone" : ""} ${p.node.type || ""}" id="${idPrefix}${id}" transform="translate(${p.x},${p.y})" onmousedown="window.startNodeDrag(event, '${id}', '${svgId}', '${idPrefix}')" style="cursor:grab;"><rect width="${p.w}" height="${p.h}"/><text class="title" x="${p.w / 2}" y="20" text-anchor="middle">${id.slice(0, 18)}</text><text class="sub" x="${p.w / 2}" y="35" text-anchor="middle">${sub.slice(0, 21)}</text></g>`;
         });
         svg.innerHTML = html;
         if (svgId === "studioDagSvg") {
@@ -2211,64 +2303,73 @@
         }
       }
 
-      window.startNodeDrag = function (e, id, svgId) {
-        e.preventDefault();
+      window.startNodeDrag = function (e, id, svgId, idPrefix) {
+        if (e.button !== 0) return;
         const svg = document.getElementById(svgId);
-        const node =
-          document.getElementById(svgId.replace("Svg", "") + "-" + id) ||
-          document.getElementById("cdag-" + id) ||
-          document.getElementById("sdag-" + id) ||
-          document.getElementById("dag-" + id);
+        if (!svg) return;
+        const node = document.getElementById(`${idPrefix || "cdag-"}${id}`);
         if (!node) return;
-        node.style.cursor = "grabbing";
-        let pt = svg.createSVGPoint();
-        pt.x = e.clientX;
-        pt.y = e.clientY;
-        let ctm = svg.getScreenCTM().inverse();
-        let startPt = pt.matrixTransform(ctm);
-        const transform = node.transform.baseVal.getItem(0);
-        let startX = transform.matrix.e;
-        let startY = transform.matrix.f;
+
+        const startClientX = e.clientX;
+        const startClientY = e.clientY;
+        let isDragging = false;
+
+        const nodeData = window._nodePos[id] || { x: 20, y: 20, w: 145, h: 46 };
+        const initX = nodeData.x;
+        const initY = nodeData.y;
+        const nw = nodeData.w || (id === "START" ? 70 : 145);
+        const nh = nodeData.h || 46;
+
+        const svgRect = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal || { width: 1000, height: 600 };
+        const scaleX = vb.width / (svgRect.width || 1);
+        const scaleY = vb.height / (svgRect.height || 1);
 
         function onMove(me) {
-          pt.x = me.clientX;
-          pt.y = me.clientY;
-          let movePt = pt.matrixTransform(ctm);
-          let dx = movePt.x - startPt.x;
-          let dy = movePt.y - startPt.y;
-          let nx = startX + dx;
-          let ny = startY + dy;
-          node.setAttribute("transform", `translate(${nx},${ny})`);
-          window._nodePos[id] = { x: nx, y: ny };
+          const diffX = (me.clientX - startClientX) * scaleX;
+          const diffY = (me.clientY - startClientY) * scaleY;
 
-          // Re-route edges roughly
-          const w = id === "START" ? 70 : 145;
-          const h = 46;
-          (editingWf || activeWf).edges.forEach((ed) => {
+          if (!isDragging) {
+            if (Math.hypot(me.clientX - startClientX, me.clientY - startClientY) < 4) return;
+            isDragging = true;
+            node.style.cursor = "grabbing";
+          }
+
+          const clampedX = Math.max(8, Math.min(vb.width - nw - 8, Math.round(initX + diffX)));
+          const clampedY = Math.max(8, Math.min(vb.height - nh - 8, Math.round(initY + diffY)));
+
+          node.setAttribute("transform", `translate(${clampedX},${clampedY})`);
+          window._nodePos[id] = { ...window._nodePos[id], x: clampedX, y: clampedY };
+
+          const curWf = (svgId === "studioDagSvg" ? window.editingWf : window.activeWf) || {};
+          (curWf.edges || []).forEach((ed) => {
             if (ed.source === id || ed.target === id) {
-              const path = svg.querySelector(`#edge-${ed.source}-${ed.target}`);
-              if (path) {
-                const sPos = window._nodePos[ed.source] || { x: 20, y: 50 }; // approx fallback
-                const tPos = window._nodePos[ed.target] || { x: 200, y: 50 };
-                const sw = ed.source === "START" ? 70 : 145;
-                const pathStr = `M${sPos.x + sw},${sPos.y + h / 2} L${tPos.x - 2},${tPos.y + h / 2}`;
-                path.setAttribute("d", pathStr);
-                const lbl = svg.querySelector(
-                  `#label-${ed.source}-${ed.target}`,
-                );
-                if (lbl) {
-                  lbl.setAttribute("x", (sPos.x + sw + tPos.x) / 2);
-                  lbl.setAttribute("y", (sPos.y + tPos.y + h) / 2 - 5);
+              const srcP = window._nodePos[ed.source];
+              const tgtP = window._nodePos[ed.target];
+              if (srcP && tgtP) {
+                const pathEl = svg.querySelector(`#edge-${ed.source}-${ed.target}`);
+                if (pathEl) {
+                  pathEl.setAttribute("d", computeCurvedEdge(srcP.x + srcP.w, srcP.y + srcP.h / 2, tgtP.x - 2, tgtP.y + tgtP.h / 2));
+                }
+                const lblEl = svg.querySelector(`#label-${ed.source}-${ed.target}`);
+                if (lblEl) {
+                  lblEl.setAttribute("x", (srcP.x + srcP.w + tgtP.x) / 2);
+                  lblEl.setAttribute("y", (srcP.y + tgtP.y + nh) / 2 - 5);
                 }
               }
             }
           });
         }
-        function onUp() {
-          node.style.cursor = "grab";
+
+        function onUp(ue) {
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
+          node.style.cursor = "grab";
+          if (isDragging) {
+            ue.stopPropagation();
+          }
         }
+
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onUp);
       };
@@ -2418,22 +2519,31 @@
         }
       }
 
+      window.setExecViewMode = function (mode) {
+        const container = document.getElementById("execViewContainer");
+        if (!container) return;
+        container.className = `exec-view-${mode}`;
+        document.getElementById("btnModePipeline")?.classList.toggle("active", mode === "pipeline");
+        document.getElementById("btnModeSplit")?.classList.toggle("active", mode === "split");
+        document.getElementById("btnModeChat")?.classList.toggle("active", mode === "chat");
+      };
+
       function pushChatFeed(agent, html, type = "system") {
         const chatFeed = document.getElementById("chatFeed");
         if (!chatFeed) return;
         const msg = document.createElement("div");
-        msg.style.cssText =
-          type === "system"
-            ? "font-size:11px;color:var(--muted);font-style:italic;"
-            : type === "tool"
-              ? "font-size:11.5px;color:var(--blue);"
-              : type === "guard"
-                ? "font-size:11.5px;color:var(--amber);"
-                : "";
-        msg.innerHTML =
-          type !== "system" ? `<strong>${agent}:</strong> ${html}` : html;
+        msg.className = `chat-card ${type}`;
+        if (type === "system") {
+          msg.innerHTML = html;
+        } else if (type === "tool") {
+          msg.innerHTML = `<div class="author" style="color:#8b5cf6;">🛠 ${agent}</div><div class="content">${html}</div>`;
+        } else if (type === "guard") {
+          msg.innerHTML = `<div class="author" style="color:var(--amber);">🛡 ${agent}</div><div class="content">${html}</div>`;
+        } else {
+          msg.innerHTML = `<div class="author">🤖 ${agent}</div><div class="content">${html}</div>`;
+        }
         chatFeed.appendChild(msg);
-        chatFeed.parentElement.scrollTop = chatFeed.parentElement.scrollHeight;
+        chatFeed.scrollTop = chatFeed.scrollHeight;
 
         // Remove active chat-msg so new messages create a new block
         const activeMsg = document.getElementById(`chat-msg-${agent}`);
@@ -2521,18 +2631,20 @@
           if (!cfd) {
             cfd = document.createElement("div");
             cfd.id = `chat-msg-${evt.agent}`;
-            cfd.innerHTML = `<strong>${evt.agent}:</strong> <span class="chat-text"></span>`;
-            cfd.style.cssText =
-              "background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;word-break:break-word;";
+            cfd.className = "chat-card";
+            cfd.innerHTML = `<div class="author">🤖 ${evt.agent}</div><div class="content"></div>`;
             const chatFeed = document.getElementById("chatFeed");
             if (chatFeed) {
               chatFeed.appendChild(cfd);
-              chatFeed.parentElement.scrollTop =
-                chatFeed.parentElement.scrollHeight;
+              chatFeed.scrollTop = chatFeed.scrollHeight;
             }
           }
-          const txtEl = cfd.querySelector(".chat-text");
-          if (txtEl) txtEl.textContent += evt.text;
+          const txtEl = cfd.querySelector(".content");
+          if (txtEl) {
+            txtEl.textContent += evt.text;
+            const chatFeed = document.getElementById("chatFeed");
+            if (chatFeed) chatFeed.scrollTop = chatFeed.scrollHeight;
+          }
         } else if (evt.type === "usage") {
           document.getElementById("costTicker").textContent =
             `${evt.total_tokens.toLocaleString()} tok · $${evt.total_cost_usd.toFixed(4)}`;
