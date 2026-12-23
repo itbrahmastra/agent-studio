@@ -39,15 +39,17 @@ def export_workflow_to_python(wf: dict) -> str:
             code.append(f'    msg = json.dumps({{"node_id": "{nid}", "summary": str(node_input)[:600], "prompt": {repr(prompt)}}})')
             code.append(f'    return RequestInput(interrupt_id="{nid}_signoff", message=msg, response_schema=str)')
             code.append("")
-        elif ntype == "transform":
+        elif ntype in ("transform", "code", "python"):
             script = n.get("instruction", "print(str(node_input))")
-            script_escaped = repr(script)
+            out_key = n.get("output_key", "")
             code.append(f'@node(name="{nid}")')
-            code.append(f'def {var_name}(node_input: Any, ctx: Context):')
-            code.append(f'    # Transform Script')
-            code.append(f'    print("Transform logic goes here. Executing embedded script:")')
-            code.append(f'    print({script_escaped})')
-            code.append(f'    return Event(output=str(node_input))')
+            code.append(f'def {var_name}(node_input: Any, ctx: Context) -> Event:')
+            code.append(f'    # Custom Python Code Block (Inter-stage processing)')
+            code.append(f'    data = str(node_input or "")')
+            for line in script.splitlines():
+                code.append(f'    {line}')
+            st_dict = f'{{"{out_key}": str(data)}}' if out_key else '{}'
+            code.append(f'    return Event(output=str(data), state={st_dict})')
             code.append("")
         elif ntype == "router":
             script = n.get("instruction", "")

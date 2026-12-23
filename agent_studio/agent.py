@@ -218,6 +218,22 @@ def build_enterprise_dag(config: dict | None = None) -> Workflow:
         ],
     )
 
+def safe_state_dict(state: Any) -> dict[str, Any]:
+    if state is None:
+        return {}
+    if hasattr(state, "to_dict"):
+        try:
+            return state.to_dict()
+        except Exception:
+            pass
+    if isinstance(state, dict):
+        return state
+    try:
+        return {k: state.get(k) for k in state}
+    except Exception:
+        return {}
+
+
 def compile_workflow(config: dict) -> Workflow:
     if config.get("mode", "custom_studio") == "enterprise_dag":
         return build_enterprise_dag(config)
@@ -240,26 +256,32 @@ def compile_workflow(config: dict) -> Workflow:
                     return RequestInput(interrupt_id=f"{node_id}_signoff", message=json.dumps({"node_id": node_id, "summary": str(node_input)[:600], "prompt": prompt_msg}), response_schema=str)
                 return _hitl
             node_map[nid] = _mk(nid, msg)
-        elif ntype == "transform":
-            script = n.get("instruction") or "print('ok')"
-            def _mk_transform(node_id: str, py_script: str):
+        elif ntype in ("transform", "code", "python"):
+            script = n.get("instruction") or "print(str(node_input))"
+            out_key = sanitize_identifier(n.get("output_key", ""))
+            def _mk_transform(node_id: str, py_script: str, state_key: str):
                 @node(name=node_id)
                 def _tf(node_input: Any, ctx: Context) -> Event:
                     inp_str = str(node_input or "")
-                    ctx_json = json.dumps({"node_input": inp_str, "state": {k: str(v) for k, v in dict(ctx.state or {}).items()}})
+                    state_dict = safe_state_dict(ctx.state)
+                    ctx_json = json.dumps({"node_input": inp_str, "state": {k: str(v) for k, v in state_dict.items()}})
                     py_code = f"import json\n_ctx = json.loads({repr(ctx_json)})\nnode_input = _ctx['node_input']\nstate = _ctx['state']\n" + py_script
                     res = _execute_isolated_python(py_code)
-                    out_text = (res.get("stdout") or res.get("reason") or "TRANSFORM_COMPLETE").strip()
-                    return Event(output=out_text, state={f"{node_id}_result": out_text})
+                    out_text = (res.get("stdout") or res.get("reason") or inp_str).strip()
+                    st_update = {f"{node_id}_result": out_text}
+                    if state_key:
+                        st_update[state_key] = out_text
+                    return Event(output=out_text, state=st_update)
                 return _tf
-            node_map[nid] = _mk_transform(nid, script)
+            node_map[nid] = _mk_transform(nid, script, out_key)
         elif ntype == "router":
             script = n.get("instruction") or "print('__DEFAULT__')"
             def _mk_router(node_id: str, py_script: str):
                 @node(name=node_id)
                 def _rt(node_input: Any, ctx: Context) -> Event:
                     inp_str = str(node_input or "")
-                    ctx_json = json.dumps({"node_input": inp_str, "state": {k: str(v) for k, v in dict(ctx.state or {}).items()}})
+                    state_dict = safe_state_dict(ctx.state)
+                    ctx_json = json.dumps({"node_input": inp_str, "state": {k: str(v) for k, v in state_dict.items()}})
                     py_code = f"import json\n_ctx = json.loads({repr(ctx_json)})\nnode_input = _ctx['node_input']\nstate = _ctx['state']\n" + py_script
                     res = _execute_isolated_python(py_code)
                     stdout = (res.get("stdout") or "").strip()

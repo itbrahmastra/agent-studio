@@ -377,6 +377,10 @@
         display: flex;
         flex-direction: column;
         min-height: 190px;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        box-sizing: border-box;
       }
       .card.active {
         border-color: var(--blue);
@@ -583,7 +587,47 @@
         font-size: 12.5px;
         line-height: 1.5;
         white-space: pre-wrap;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
+        word-break: break-word;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow-x: auto;
+      }
+      .output pre {
+        white-space: pre-wrap !important;
+        word-break: break-all !important;
+        overflow-wrap: anywhere !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        background: var(--bg);
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        margin: 8px 0;
+      }
+      .output code {
+        white-space: pre-wrap !important;
+        word-break: break-all !important;
+        overflow-wrap: anywhere !important;
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      .output table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        border-collapse: collapse;
+      }
+      .output p,
+      .output ul,
+      .output ol,
+      .output h1,
+      .output h2,
+      .output h3,
+      .output h4 {
+        max-width: 100%;
+        overflow-wrap: break-word;
+        word-break: break-word;
       }
       .card-footer {
         margin-top: auto;
@@ -1445,9 +1489,9 @@
                 class="btn"
                 style="background: #059669; border-color: #047857"
                 onclick="addAgent('transform')"
-                title="Add a zero-token data transformation script"
+                title="Add an inline Python code block to process or format data before sending to the next stage"
               >
-                ⚡ + Transform
+                🐍 + Python Code
               </button>
               <button
                 class="btn"
@@ -2310,7 +2354,7 @@
                 : n.type === "router"
                   ? "Conditional Router"
                   : n.type === "transform"
-                    ? "0-Token Script"
+                    ? "Python Code Block"
                     : n.model || "Autonomous Agent",
         }));
       }
@@ -2335,7 +2379,7 @@
             n.kind === "router"
               ? "🔀 CONDITIONAL ROUTER"
               : n.kind === "transform"
-                ? "⚡ 0-TOKEN SCRIPT"
+                ? "🐍 PYTHON CODE"
                 : n.kind === "hitl"
                   ? "🛡 APPROVAL GATE"
                   : n.kind === "join"
@@ -2766,7 +2810,7 @@
           const typeLabels = {
             agent: "🤖 LLM Agent",
             router: "🔀 Conditional Router",
-            transform: "⚡ 0-Token Script",
+            transform: "🐍 Python Code Block",
             hitl: "🛡 Approval Gate",
             join: "⫰ Join Barrier",
           };
@@ -2805,11 +2849,11 @@
           card.appendChild(wrapField("Node ID", idIn));
           const tSel = document.createElement("select");
           [
-            ["agent", "LLM Agent"],
-            ["join", "JoinNode (Parallel Barrier)"],
-            ["hitl", "Approval Gate"],
-            ["router", "Conditional Router"],
-            ["transform", "Script Transform"],
+            ["agent", "🤖 LLM Agent"],
+            ["transform", "🐍 Python Code Block (Inter-Stage Script)"],
+            ["router", "🔀 Conditional Router"],
+            ["hitl", "🛡 Approval Gate"],
+            ["join", "⫰ JoinNode (Parallel Barrier)"],
           ].forEach(([v, l]) => {
             const o = document.createElement("option");
             o.value = v;
@@ -2866,14 +2910,65 @@
             i.value = node.instruction || "Human approval required.";
             i.oninput = (e) => (node.instruction = e.target.value);
             card.appendChild(wrapField("Approval Prompt", i));
-          } else if (node.type === "router" || node.type === "transform") {
+          } else if (node.type === "transform") {
             const i = document.createElement("textarea");
-            i.rows = 4;
-            i.style.fontFamily = "monospace";
-            i.value = node.instruction || "";
+            i.rows = 7;
+            i.style.fontFamily = "ui-monospace, monospace";
+            i.style.fontSize = "12px";
+            i.style.background = "var(--bg)";
+            i.style.color = "var(--text)";
+            i.style.padding = "10px";
+            i.style.borderRadius = "6px";
+            i.value =
+              node.instruction ||
+              "# Python code: use node_input and print() to send to next stage\ndata = str(node_input).strip()\nprint(data)";
             i.oninput = (e) => (node.instruction = e.target.value);
-            i.placeholder = "Python script...";
-            card.appendChild(wrapField("Python Script", i));
+            const scriptField = wrapField(
+              "Python Code Block (Inter-Stage Script)",
+              i,
+            );
+            const tip = document.createElement("div");
+            tip.style.cssText =
+              "font-size:11px;color:var(--muted);margin-top:4px;";
+            tip.innerHTML =
+              "💡 Access previous node output via <code>node_input</code> and state via <code>state['key']</code>. Anything printed via <code>print()</code> becomes the direct input to the next connected stage.";
+            scriptField.appendChild(tip);
+            card.appendChild(scriptField);
+
+            const okIn = document.createElement("input");
+            okIn.type = "text";
+            okIn.value = node.output_key || "";
+            okIn.placeholder =
+              "e.g. processed_data (saved to state for {processed_data?} syntax)";
+            okIn.oninput = (e) =>
+              (node.output_key = e.target.value
+                .trim()
+                .replace(/[^a-zA-Z0-9_]/g, "_"));
+            card.appendChild(wrapField("Output State Key (Optional)", okIn));
+          } else if (node.type === "router") {
+            const i = document.createElement("textarea");
+            i.rows = 6;
+            i.style.fontFamily = "ui-monospace, monospace";
+            i.style.fontSize = "12px";
+            i.style.background = "var(--bg)";
+            i.style.color = "var(--text)";
+            i.style.padding = "10px";
+            i.style.borderRadius = "6px";
+            i.value =
+              node.instruction ||
+              "# Print branch condition string (e.g. print('APPROVED') or print('REMEDIATE'))\nprint('APPROVE')";
+            i.oninput = (e) => (node.instruction = e.target.value);
+            const routerField = wrapField(
+              "Routing Decision Script (Python)",
+              i,
+            );
+            const rTip = document.createElement("div");
+            rTip.style.cssText =
+              "font-size:11px;color:var(--muted);margin-top:4px;";
+            rTip.innerHTML =
+              "💡 Access previous output via <code>node_input</code>. Print the target branch condition (e.g. <code>print('APPROVED')</code>). Edges matching this condition via <code>when</code> will be taken.";
+            routerField.appendChild(rTip);
+            card.appendChild(routerField);
           }
           card.addEventListener("click", () => {
             window._selectedNodeFallback = node.id;
@@ -2946,13 +3041,14 @@
             instruction:
               "# Python script: print the route condition string (e.g. 'APPROVED' or 'REJECTED')\nfindings = str(node_input).upper()\nif 'VULNERABILITY' in findings or 'FAIL' in findings:\n    print('REJECTED')\nelse:\n    print('APPROVED')",
           });
-        } else if (type === "transform") {
+        } else if (type === "transform" || type === "code") {
           editingWf.nodes.push({
             id,
             type: "transform",
-            description: "Zero-token deterministic data shaping.",
+            description: "Custom Python code block between stages.",
             instruction:
-              "# Python script: transform node_input or state without LLM tokens\nprint(str(node_input).strip())",
+              "# Custom Python code block executed before sending to next stage\n# Available variables:\n#   node_input : string output from previous stage\n#   state      : dict of session variables\n\ndata = str(node_input).strip()\n# Process, transform, or format data:\nresult = data\n\n# Anything printed to stdout is passed directly to the next stage:\nprint(result)",
+            output_key: `${id}_out`,
           });
         } else if (type === "hitl") {
           editingWf.nodes.push({

@@ -37,6 +37,7 @@ from agent_studio.agent import (  # noqa: E402
     STARTER_WORKFLOWS,
     TOOL_REGISTRY,
     compile_workflow,
+    safe_state_dict,
 )
 
 try:
@@ -447,7 +448,7 @@ async def get_session_snapshot(session_id: str):
     sess = await session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id)
     if not sess and not audit_rec:
         raise HTTPException(status_code=404, detail="Session not found.")
-    state = dict(sess.state or {}) if sess else {}
+    state = safe_state_dict(sess.state) if sess else {}
     pending_interrupt = None
     if audit_rec and audit_rec.get("status") == "PAUSED_HITL" and sess:
         for ev in getattr(sess, "events", []) or []:
@@ -604,7 +605,7 @@ async def _stream_runner(runner: Runner, config: dict, session_id: str, message:
                 yield _sse({"type": "node_complete", "agent": author, "elapsed_ms": int((time.perf_counter() - node_start_ts[author]) * 1000)})
 
         sess = await session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id)
-        st = dict(sess.state or {}) if sess else {}
+        st = safe_state_dict(sess.state) if sess else {}
         metrics = st.get("deterministic_metrics", {})
         cert = st.get("mop_certificate", {})
         gate = st.get("gatekeeper_summary", {})
@@ -690,7 +691,8 @@ async def run_reliability_eval(req: RunEvalRequest):
         try:
             async for _ in runner.run_async(user_id=USER_ID, session_id=sid, new_message=types.Content(role="user", parts=[types.Part(text=tc.prompt)])):
                 pass
-            st = dict((await session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=sid)).state or {})
+            sess_obj = await session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=sid)
+            st = safe_state_dict(sess_obj.state) if sess_obj else {}
             tc_res = {"scenario": tc.id, "prompt": tc.prompt, "assertions": [], "error": None, "latency_ms": int((time.perf_counter() - t0) * 1000)}
             all_pass = True
             for a in tc.assertions:
