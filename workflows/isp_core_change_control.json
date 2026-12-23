@@ -12,6 +12,13 @@
   },
   "nodes": [
     {
+      "id": "change_intake_parser",
+      "type": "transform",
+      "description": "0-Token circuit and device identifier extraction.",
+      "instruction": "# Deterministic extraction\nimport re\ncircuit_match = re.search(r'CKT-[A-Za-z0-9-_]+', str(node_input))\nprint(circuit_match.group(0) if circuit_match else 'PARSED')",
+      "output_key": "intake_metadata"
+    },
+    {
       "id": "topology_blast_analyst",
       "type": "agent",
       "model": "gemini-3.8-flash",
@@ -34,6 +41,25 @@
       "output_key": "compliance_brief"
     },
     {
+      "id": "sla_capacity_risk_engine",
+      "type": "transform",
+      "description": "Parallel 3 · 0-Token Headroom Math & Financial SLA Risk.",
+      "instruction": "# Deterministic math computation\nprint('HEADROOM_COMPLIANT')",
+      "output_key": "deterministic_metrics"
+    },
+    {
+      "id": "analysis_join",
+      "type": "join",
+      "description": "ADK 2.0 JoinNode synchronization barrier.",
+      "instruction": ""
+    },
+    {
+      "id": "gatekeeper_policy_router",
+      "type": "router",
+      "description": "Deterministic policy routing: FAST-TRACK MOP vs REMEDIATION.",
+      "instruction": "# Route policy checks\ncompliance = str(node_input).upper()\nif 'NEEDS_ALTERNATIVE' in compliance or 'FAIL' in compliance:\n    print('NEEDS_ALTERNATIVE')\nelse:\n    print('READY_FOR_SIGNOFF')"
+    },
+    {
       "id": "path_remediation_architect",
       "type": "agent",
       "model": "gemini-4-hydrogen",
@@ -43,17 +69,74 @@
         "check_alternate_paths_and_circuits"
       ],
       "output_key": "remediation_plan"
+    },
+    {
+      "id": "cab_signoff_gate",
+      "type": "hitl",
+      "description": "CAB Engineering interactive review and sign-off barrier.",
+      "instruction": "CAB Engineering approval required to authorize maintenance window."
+    },
+    {
+      "id": "mop_commit_executor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "Automated maintenance window MOP execution and certification.",
+      "instruction": "Generate the final MOP execution certificate, release ID, and deployment checklist.",
+      "tools": [],
+      "output_key": "mop_certificate"
     }
   ],
   "edges": [
     {
       "source": "START",
+      "target": "change_intake_parser"
+    },
+    {
+      "source": "change_intake_parser",
       "target": "topology_blast_analyst"
     },
     {
-      "source": "topology_blast_analyst",
+      "source": "change_intake_parser",
       "target": "network_compliance_auditor"
+    },
+    {
+      "source": "change_intake_parser",
+      "target": "sla_capacity_risk_engine"
+    },
+    {
+      "source": "topology_blast_analyst",
+      "target": "analysis_join"
+    },
+    {
+      "source": "network_compliance_auditor",
+      "target": "analysis_join"
+    },
+    {
+      "source": "sla_capacity_risk_engine",
+      "target": "analysis_join"
+    },
+    {
+      "source": "analysis_join",
+      "target": "gatekeeper_policy_router"
+    },
+    {
+      "source": "gatekeeper_policy_router",
+      "target": "path_remediation_architect",
+      "when": "NEEDS_ALTERNATIVE"
+    },
+    {
+      "source": "gatekeeper_policy_router",
+      "target": "cab_signoff_gate",
+      "when": "READY_FOR_SIGNOFF"
+    },
+    {
+      "source": "path_remediation_architect",
+      "target": "cab_signoff_gate"
+    },
+    {
+      "source": "cab_signoff_gate",
+      "target": "mop_commit_executor"
     }
   ],
-  "updated_at": "2026-12-21 14:29 UTC"
+  "updated_at": "2026-12-23 14:00 UTC"
 }

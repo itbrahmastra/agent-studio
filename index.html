@@ -457,13 +457,27 @@
         stroke: #94a3b8;
         stroke-width: 2;
       }
-      .exec-view-pipeline { display: block; }
-      .exec-view-pipeline #chatPanel { display: none !important; }
-      .exec-view-chat { display: block; }
-      .exec-view-chat #runPipeline { display: none !important; }
-      .exec-view-split { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+      .exec-view-pipeline {
+        display: block;
+      }
+      .exec-view-pipeline #chatPanel {
+        display: none !important;
+      }
+      .exec-view-chat {
+        display: block;
+      }
+      .exec-view-chat #runPipeline {
+        display: none !important;
+      }
+      .exec-view-split {
+        display: grid;
+        grid-template-columns: 1.6fr 1fr;
+        gap: 16px;
+      }
       @media (max-width: 900px) {
-        .exec-view-split { grid-template-columns: 1fr; }
+        .exec-view-split {
+          grid-template-columns: 1fr;
+        }
       }
       .chat-panel {
         background: var(--surface);
@@ -1104,68 +1118,23 @@
 
         <div class="dag-wrapper hidden" id="customDagWrapper">
           <div class="dag-header">
-            <span><strong>DYNAMIC MULTI-AGENT WORKFLOW DAG TOPOLOGY</strong></span>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="btn btn-secondary" style="padding:3px 9px;font-size:11px;" onclick="window.resetCanvasPositions('customDagSvg')">⚡ Auto-Align Canvas</button>
+            <span
+              ><strong>DYNAMIC MULTI-AGENT WORKFLOW DAG TOPOLOGY</strong></span
+            >
+            <div style="display: flex; gap: 8px; align-items: center">
+              <button
+                class="btn btn-secondary"
+                style="padding: 3px 9px; font-size: 11px"
+                onclick="window.resetCanvasPositions('customDagSvg')"
+              >
+                ⚡ Auto-Align Canvas
+              </button>
               <span class="runStateLabel">IDLE</span>
             </div>
           </div>
           <svg id="customDagSvg"></svg>
         </div>
         <div id="ganttPanel" class="gantt-panel hidden"></div>
-
-        <div
-          id="timeTravelContainer"
-          class="panel hidden"
-          style="
-            margin-bottom: 18px;
-            padding: 15px;
-            border-color: #8b5cf6;
-            background: linear-gradient(
-              135deg,
-              rgba(139, 92, 246, 0.05),
-              rgba(56, 189, 248, 0.05)
-            );
-          "
-        >
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              margin-bottom: 10px;
-            "
-          >
-            <strong style="color: #6d28d9"
-              >⏱ Time-Travel State Inspector</strong
-            >
-            <span
-              id="timeTravelLabel"
-              style="font-size: 12px; font-weight: 700; color: var(--muted)"
-              >Live</span
-            >
-          </div>
-          <input
-            type="range"
-            id="timeTravelScrubber"
-            min="0"
-            max="100"
-            value="100"
-            style="width: 100%; cursor: pointer"
-            oninput="onTimeTravel(this.value)"
-          />
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              font-size: 10px;
-              color: var(--muted);
-              margin-top: 4px;
-            "
-          >
-            <span>Start</span><span>End</span>
-          </div>
-        </div>
 
         <div class="kpi-grid" id="kpiGrid">
           <div class="kpi">
@@ -1359,12 +1328,47 @@
             );
           "
         ></div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin:14px 0 10px; flex-wrap:wrap; gap:8px;">
-          <strong style="font-size:14px;">Execution Stream</strong>
-          <div class="tabs" style="background:var(--surface); border:1px solid var(--border); padding:3px; border-radius:8px;">
-            <button class="tab-btn active" id="btnModePipeline" onclick="setExecViewMode('pipeline')">🗂 Pipeline View</button>
-            <button class="tab-btn" id="btnModeSplit" onclick="setExecViewMode('split')">◫ Split View</button>
-            <button class="tab-btn" id="btnModeChat" onclick="setExecViewMode('chat')">💬 God Mode Feed</button>
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 14px 0 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+          "
+        >
+          <strong style="font-size: 14px">Execution Stream</strong>
+          <div
+            class="tabs"
+            style="
+              background: var(--surface);
+              border: 1px solid var(--border);
+              padding: 3px;
+              border-radius: 8px;
+            "
+          >
+            <button
+              class="tab-btn active"
+              id="btnModePipeline"
+              onclick="setExecViewMode('pipeline')"
+            >
+              🗂 Pipeline View
+            </button>
+            <button
+              class="tab-btn"
+              id="btnModeSplit"
+              onclick="setExecViewMode('split')"
+            >
+              ◫ Split View
+            </button>
+            <button
+              class="tab-btn"
+              id="btnModeChat"
+              onclick="setExecViewMode('chat')"
+            >
+              💬 God Mode Feed
+            </button>
           </div>
         </div>
 
@@ -1372,8 +1376,16 @@
           <div class="pipeline" id="runPipeline"></div>
           <div id="chatPanel" class="chat-panel">
             <div class="chat-panel-header">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e;"></span>
+              <div style="display: flex; align-items: center; gap: 8px">
+                <span
+                  style="
+                    display: inline-block;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 50%;
+                    background: #22c55e;
+                  "
+                ></span>
                 <strong>God Mode Agent Chat Feed</strong>
               </div>
               <button
@@ -1573,9 +1585,17 @@
         <div class="dag-wrapper" id="studioPreviewWrapper">
           <div class="dag-header">
             <span><strong>LIVE GRAPH PREVIEW</strong></span>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="btn btn-secondary" style="padding:3px 9px;font-size:11px;" onclick="window.resetCanvasPositions('studioDagSvg')">⚡ Auto-Align Canvas</button>
-              <span style="font-size:11.5px;color:#94a3b8;">Click to select · Drag to arrange</span>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <button
+                class="btn btn-secondary"
+                style="padding: 3px 9px; font-size: 11px"
+                onclick="window.resetCanvasPositions('studioDagSvg')"
+              >
+                ⚡ Auto-Align Canvas
+              </button>
+              <span style="font-size: 11.5px; color: #94a3b8"
+                >Click to select · Drag to arrange</span
+              >
             </div>
           </div>
           <svg id="studioDagSvg" style="width: 100%; height: 185px"></svg>
@@ -2243,10 +2263,20 @@
               nh = 46;
             let px = window._nodePos[n.id]?.x;
             let py = window._nodePos[n.id]?.y;
-            if (typeof px !== "number" || isNaN(px) || px < 5 || px > w - nw - 5) {
+            if (
+              typeof px !== "number" ||
+              isNaN(px) ||
+              px < 5 ||
+              px > w - nw - 5
+            ) {
               px = defaultX;
             }
-            if (typeof py !== "number" || isNaN(py) || py < 5 || py > h - nh - 5) {
+            if (
+              typeof py !== "number" ||
+              isNaN(py) ||
+              py < 5 ||
+              py > h - nh - 5
+            ) {
               py = Math.round(stepY * (i + 1) - nh / 2);
             }
             pos[n.id] = { x: px, y: py, w: nw, h: nh, node: n };
@@ -2260,7 +2290,12 @@
           const a = pos[e.source],
             b = pos[e.target];
           if (a && b) {
-            const dStr = computeCurvedEdge(a.x + a.w, a.y + a.h / 2, b.x - 2, b.y + b.h / 2);
+            const dStr = computeCurvedEdge(
+              a.x + a.w,
+              a.y + a.h / 2,
+              b.x - 2,
+              b.y + b.h / 2,
+            );
             html += `<path class="dag-edge ${e.when ? "cond" : ""}" id="edge-${e.source}-${e.target}" d="${dStr}" marker-end="url(#arr-${svgId})"/>`;
             if (e.when)
               html += `<text class="edge-label" id="label-${e.source}-${e.target}" x="${(a.x + a.w + b.x) / 2}" y="${(a.y + b.y + a.h) / 2 - 5}" text-anchor="middle" font-size="9" fill="#94a3b8">${e.when}</text>`;
@@ -2330,28 +2365,56 @@
           const diffY = (me.clientY - startClientY) * scaleY;
 
           if (!isDragging) {
-            if (Math.hypot(me.clientX - startClientX, me.clientY - startClientY) < 4) return;
+            if (
+              Math.hypot(me.clientX - startClientX, me.clientY - startClientY) <
+              4
+            )
+              return;
             isDragging = true;
             node.style.cursor = "grabbing";
           }
 
-          const clampedX = Math.max(8, Math.min(vb.width - nw - 8, Math.round(initX + diffX)));
-          const clampedY = Math.max(8, Math.min(vb.height - nh - 8, Math.round(initY + diffY)));
+          const clampedX = Math.max(
+            8,
+            Math.min(vb.width - nw - 8, Math.round(initX + diffX)),
+          );
+          const clampedY = Math.max(
+            8,
+            Math.min(vb.height - nh - 8, Math.round(initY + diffY)),
+          );
 
           node.setAttribute("transform", `translate(${clampedX},${clampedY})`);
-          window._nodePos[id] = { ...window._nodePos[id], x: clampedX, y: clampedY };
+          window._nodePos[id] = {
+            ...window._nodePos[id],
+            x: clampedX,
+            y: clampedY,
+          };
 
-          const curWf = (svgId === "studioDagSvg" ? window.editingWf : window.activeWf) || {};
+          const curWf =
+            (svgId === "studioDagSvg" ? window.editingWf : window.activeWf) ||
+            {};
           (curWf.edges || []).forEach((ed) => {
             if (ed.source === id || ed.target === id) {
               const srcP = window._nodePos[ed.source];
               const tgtP = window._nodePos[ed.target];
               if (srcP && tgtP) {
-                const pathEl = svg.querySelector(`#edge-${ed.source}-${ed.target}`);
+                const pathEl = svg.querySelector(
+                  `#edge-${ed.source}-${ed.target}`,
+                );
                 if (pathEl) {
-                  pathEl.setAttribute("d", computeCurvedEdge(srcP.x + srcP.w, srcP.y + srcP.h / 2, tgtP.x - 2, tgtP.y + tgtP.h / 2));
+                  pathEl.setAttribute(
+                    "d",
+                    computeCurvedEdge(
+                      srcP.x + srcP.w,
+                      srcP.y + srcP.h / 2,
+                      tgtP.x - 2,
+                      tgtP.y + tgtP.h / 2,
+                    ),
+                  );
                 }
-                const lblEl = svg.querySelector(`#label-${ed.source}-${ed.target}`);
+                const lblEl = svg.querySelector(
+                  `#label-${ed.source}-${ed.target}`,
+                );
                 if (lblEl) {
                   lblEl.setAttribute("x", (srcP.x + srcP.w + tgtP.x) / 2);
                   lblEl.setAttribute("y", (srcP.y + tgtP.y + nh) / 2 - 5);
@@ -2523,9 +2586,15 @@
         const container = document.getElementById("execViewContainer");
         if (!container) return;
         container.className = `exec-view-${mode}`;
-        document.getElementById("btnModePipeline")?.classList.toggle("active", mode === "pipeline");
-        document.getElementById("btnModeSplit")?.classList.toggle("active", mode === "split");
-        document.getElementById("btnModeChat")?.classList.toggle("active", mode === "chat");
+        document
+          .getElementById("btnModePipeline")
+          ?.classList.toggle("active", mode === "pipeline");
+        document
+          .getElementById("btnModeSplit")
+          ?.classList.toggle("active", mode === "split");
+        document
+          .getElementById("btnModeChat")
+          ?.classList.toggle("active", mode === "chat");
       };
 
       function pushChatFeed(agent, html, type = "system") {
@@ -2563,7 +2632,6 @@
           for (const c of chunks) {
             if (!c.startsWith("data: ")) continue;
             const evt = JSON.parse(c.slice(6));
-            runEvents.push(evt);
             processEvent(evt);
           }
         }
@@ -2677,14 +2745,6 @@
               ? `<pre style="white-space:pre-wrap;margin:0;">${p.summary}</pre>`
               : `<div><strong>Change:</strong> ${p.change_id || "--"} | <strong>Route:</strong> ${p.route_taken || "--"}</div><div><strong>Proposed:</strong> ${p.proposed_circuit || "--"} → <strong>Recommended:</strong> <span style="color:#4ade80;font-weight:700;">${p.recommended_circuit || "--"}</span></div><div><strong>Annual Savings:</strong> $${Number(p.annual_savings_usd || 0).toLocaleString()}/yr</div><div><strong>Flags:</strong> ${(p.failure_reasons || []).join("; ") || "None"}</div>`);
           document.getElementById("hitlPanel").classList.remove("hidden");
-          const tt = document.getElementById("timeTravelContainer");
-          if (tt) {
-            tt.classList.remove("hidden");
-            document.getElementById("timeTravelScrubber").max =
-              runEvents.length - 1;
-            document.getElementById("timeTravelScrubber").value =
-              runEvents.length - 1;
-          }
         } else if (evt.type === "done") {
           document
             .querySelectorAll(".runStateLabel")
@@ -2705,39 +2765,6 @@
             const latEl = document.getElementById("kpiLatency");
             if (latEl) latEl.textContent = `${wall} ms`;
           }
-          const tt = document.getElementById("timeTravelContainer");
-          if (tt) {
-            tt.classList.remove("hidden");
-            document.getElementById("timeTravelScrubber").max =
-              runEvents.length - 1;
-            document.getElementById("timeTravelScrubber").value =
-              runEvents.length - 1;
-          }
-        }
-      }
-
-      let runEvents = [];
-
-      function onTimeTravel(val) {
-        const targetIdx = parseInt(val, 10);
-        document.getElementById("timeTravelLabel").textContent =
-          targetIdx === runEvents.length - 1
-            ? "Live"
-            : `Replaying event ${targetIdx + 1} of ${runEvents.length}`;
-
-        // Reset state
-        executedThisRun.clear();
-        activePause = null;
-        lastStateSnapshot = {};
-        const chatFeed = document.getElementById("chatFeed");
-        if (chatFeed) chatFeed.innerHTML = "";
-
-        // Re-render empty cards
-        renderCommandCenter();
-
-        // Replay events up to target index
-        for (let i = 0; i <= targetIdx; i++) {
-          if (runEvents[i]) processEvent(runEvents[i]);
         }
       }
 
@@ -2745,9 +2772,6 @@
         const prompt = document.getElementById("prompt").value.trim();
         if (!prompt || !activeWf) return;
         resetRunUI();
-        runEvents = [];
-        const tt = document.getElementById("timeTravelContainer");
-        if (tt) tt.classList.add("hidden");
         const btn = document.getElementById("runBtn");
         btn.disabled = true;
         try {
@@ -2795,14 +2819,12 @@
       }
 
       function renderStudioPreview() {
-        const isEnt = !editingWf || editingWf.mode === "enterprise_dag";
+        if (!editingWf) return;
         document
           .getElementById("studioPreviewWrapper")
-          ?.classList.toggle("hidden", isEnt);
-        document
-          .getElementById("studioEdgesPanel")
-          ?.classList.toggle("hidden", isEnt);
-        if (!isEnt) window.drawDynamicGraph("studioDagSvg", editingWf, "sdag-");
+          ?.classList.remove("hidden");
+        document.getElementById("studioEdgesPanel")?.classList.remove("hidden");
+        window.drawDynamicGraph("studioDagSvg", editingWf, "cdag-");
       }
 
       function removeStudioNode(idx) {
@@ -2850,7 +2872,7 @@
       function renderConfigView() {
         if (!editingWf) return;
         document.getElementById("studioHeader").textContent = isNewWorkflow
-          ? "Create New ISP Workflow"
+          ? "Create New Workflow"
           : `Editing: ${editingWf.name}`;
         document.getElementById("studioWfId").textContent = editingWf.id;
         document.getElementById("wfNameInput").value = editingWf.name || "";

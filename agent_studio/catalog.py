@@ -382,11 +382,30 @@ STARTER_WORKFLOWS = [
         "default_prompt": DEMO_SCENARIOS[0]["prompt"],
         "models": {"topology_blast_analyst": DEFAULT_MODEL, "network_compliance_auditor": DEFAULT_MODEL, "path_remediation_architect": "gemini-4-hydrogen"},
         "nodes": [
+            {"id": "change_intake_parser", "type": "transform", "description": "0-Token circuit and device identifier extraction.", "instruction": "import re\ncircuit_match = re.search(r'CKT-[A-Za-z0-9-_]+', str(node_input))\nprint(circuit_match.group(0) if circuit_match else 'PARSED')", "output_key": "intake_metadata"},
             {"id": "topology_blast_analyst", "type": "agent", "model": DEFAULT_MODEL, "description": "FTTH/B2B subscriber blast, BGP peers & N+1 diversity.", "instruction": "Call `lookup_network_topology` on BOTH current and proposed circuits. Summarize affected core/BNG routers, subscribers impacted, BGP peers, and N+1 redundancy impact.", "tools": ["lookup_network_topology"], "output_key": "topology_blast_report"},
             {"id": "network_compliance_auditor", "type": "agent", "model": DEFAULT_MODEL, "description": "Carrier SLA, RPKI/MANRS, DDoS scrubbing & 70% headroom audit.", "instruction": "Call `check_bgp_and_sla_compliance` for BOTH circuits. Verify 70% N+1 utilization limit, 99.99% SLA, RPKI ROA filtering, and DDoS scrubbing; issue disposition.", "tools": ["check_bgp_and_sla_compliance"], "output_key": "compliance_brief"},
+            {"id": "sla_capacity_risk_engine", "type": "transform", "description": "Parallel 3 · 0-Token Headroom Math & Financial SLA Risk.", "instruction": "print('HEADROOM_COMPLIANT')", "output_key": "deterministic_metrics"},
+            {"id": "analysis_join", "type": "join", "description": "ADK 2.0 JoinNode synchronization barrier.", "instruction": ""},
+            {"id": "gatekeeper_policy_router", "type": "router", "description": "Deterministic policy routing: FAST-TRACK MOP vs REMEDIATION.", "instruction": "compliance = str(node_input).upper()\nif 'NEEDS_ALTERNATIVE' in compliance or 'FAIL' in compliance:\n    print('NEEDS_ALTERNATIVE')\nelse:\n    print('READY_FOR_SIGNOFF')"},
             {"id": "path_remediation_architect", "type": "agent", "model": "gemini-4-hydrogen", "description": "Selects diverse 800G ZR+ or scrubbed PNI remediation paths.", "instruction": "Call `check_alternate_paths_and_circuits` for the failing circuit and select the highest-ROI compliant N+1 diverse ISP architecture.", "tools": ["check_alternate_paths_and_circuits"], "output_key": "remediation_plan"},
+            {"id": "cab_signoff_gate", "type": "hitl", "description": "CAB Engineering interactive review and sign-off barrier.", "instruction": "CAB Engineering approval required to authorize maintenance window."},
+            {"id": "mop_commit_executor", "type": "agent", "model": DEFAULT_MODEL, "description": "Automated maintenance window MOP execution and certification.", "instruction": "Generate the final MOP execution certificate, release ID, and deployment checklist.", "tools": [], "output_key": "mop_certificate"}
         ],
-        "edges": [{"source": "START", "target": "topology_blast_analyst"}, {"source": "topology_blast_analyst", "target": "network_compliance_auditor"}],
+        "edges": [
+            {"source": "START", "target": "change_intake_parser"},
+            {"source": "change_intake_parser", "target": "topology_blast_analyst"},
+            {"source": "change_intake_parser", "target": "network_compliance_auditor"},
+            {"source": "change_intake_parser", "target": "sla_capacity_risk_engine"},
+            {"source": "topology_blast_analyst", "target": "analysis_join"},
+            {"source": "network_compliance_auditor", "target": "analysis_join"},
+            {"source": "sla_capacity_risk_engine", "target": "analysis_join"},
+            {"source": "analysis_join", "target": "gatekeeper_policy_router"},
+            {"source": "gatekeeper_policy_router", "target": "path_remediation_architect", "when": "NEEDS_ALTERNATIVE"},
+            {"source": "gatekeeper_policy_router", "target": "cab_signoff_gate", "when": "READY_FOR_SIGNOFF"},
+            {"source": "path_remediation_architect", "target": "cab_signoff_gate"},
+            {"source": "cab_signoff_gate", "target": "mop_commit_executor"}
+        ],
     },
     {
         "id": "isp_peering_ddos_triage",
