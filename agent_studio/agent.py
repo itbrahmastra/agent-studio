@@ -187,7 +187,7 @@ def mop_commit_executor(node_input: Any, ctx: Context) -> Event:
         "baseline_circuit": metrics.get("current_circuit"), "final_selected_circuit": sel,
         "disposition": disp, "action_code": action,
         "approved_by": str(d.get("approver", "VP Network Operations")).strip(),
-        "rationale": str(d.get("rationale", "Reviewed and authorized in NetPulse CAB.")).strip(),
+        "rationale": str(d.get("rationale", "Reviewed and authorized via Human-in-the-Loop approval.")).strip(),
         "committed_at_utc": datetime.now(timezone.utc).isoformat(),
     }
     ctx.state["mop_certificate"] = cert

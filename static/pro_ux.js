@@ -4,7 +4,7 @@
   function applyTheme(t) {
     const dark = t === 'dark';
     document.body.classList.toggle('theme-dark', dark);
-    localStorage.setItem('netpulse_theme', dark ? 'dark' : 'light');
+    localStorage.setItem('agent_studio_theme', dark ? 'dark' : 'light');
     const b = document.getElementById('themeToggleBtn');
     if (b) b.textContent = dark ? '☀ Light' : '🌙 Dark';
   }
@@ -96,7 +96,7 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    applyTheme(localStorage.getItem('netpulse_theme') || 'dark');
+    applyTheme(localStorage.getItem('agent_studio_theme') || localStorage.getItem('netpulse_theme') || 'dark');
     collapseAllCards();
     document.addEventListener('keydown', e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }

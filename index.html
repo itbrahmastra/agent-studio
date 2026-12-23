@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>NetPulse · Autonomous ISP NOC &amp; Network Design Control Plane</title>
+  <title>Agent Studio · Autonomous Multi-Agent Workflow Control Plane</title>
   <style>
     :root { --bg:#f1f5f9; --surface:#fff; --nav:#0f172a; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --blue:#2563eb; --green:#16a34a; --amber:#d97706; --red:#dc2626; }
     * { box-sizing:border-box; }
@@ -94,21 +94,21 @@
 <body>
   <header class="navbar">
     <div class="brand">
-      <div class="brand-icon">NP</div>
-      <div><h1>NetPulse · Autonomous ISP NOC &amp; Design Control Plane</h1><div class="sub">Google ADK 2.0 · Backbone DWDM, BGP RPKI/MANRS, DDoS Scrubbing &amp; CAB Governance</div></div>
+      <div class="brand-icon">AS</div>
+      <div><h1>Agent Studio · Multi-Agent Control Plane</h1><div class="sub">Google ADK 2.0 · Visual Multi-Agent DAGs, MCP Connectors, Sandboxed Execution &amp; Human-in-the-Loop Guardrails</div></div>
     </div>
     <div class="nav-right">
       <button class="dag-chip" id="cmdKBtn" onclick="window.AegisProUX?.openCmdPalette()">⌘K</button>
       <button class="dag-chip" id="themeToggleBtn" onclick="window.AegisProUX?.toggleTheme()">☀ Light</button>
-      <button class="pending-pill hidden" id="pendingPill" onclick="window.AegisUX?.togglePending()">⏸ Pending CAB (<span id="pendingCount">0</span>)</button>
+      <button class="pending-pill hidden" id="pendingPill" onclick="window.AegisUX?.togglePending()">⏸ Pending Approval (<span id="pendingCount">0</span>)</button>
       <div class="telemetry-pill"><span class="dot"></span><span id="backendPill">Session: ...</span><span>·</span><span id="costTicker">0 tok · $0.0000</span></div>
       <div class="tabs">
-        <button class="tab-btn active" id="tabBtn-workflows" onclick="switchTab('workflows')">Runbooks &amp; Flows</button>
-        <button class="tab-btn" id="tabBtn-run" onclick="switchTab('run')">NOC / Design Center</button>
+        <button class="tab-btn active" id="tabBtn-workflows" onclick="switchTab('workflows')">Workflows &amp; Library</button>
+        <button class="tab-btn" id="tabBtn-run" onclick="switchTab('run')">Execution Console</button>
         <button class="tab-btn" id="tabBtn-config" onclick="switchTab('config')">Workflow Studio</button>
-        <button class="tab-btn" id="tabBtn-audit" onclick="switchTab('audit')">CAB Audit Ledger</button>
+        <button class="tab-btn" id="tabBtn-audit" onclick="switchTab('audit')">Governance &amp; Audit</button>
         <button class="tab-btn" id="tabBtn-mcp" onclick="switchTab('mcp')">MCP Connectors</button>
-        <button class="tab-btn" id="tabBtn-eval" onclick="switchTab('eval')">SLA Evals</button>
+        <button class="tab-btn" id="tabBtn-eval" onclick="switchTab('eval')">Evaluations &amp; Evals</button>
       </div>
     </div>
   </header>
@@ -118,10 +118,12 @@
 
     <section id="view-workflows">
       <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <div><strong style="font-size:16px;">ISP Network Workflows &amp; NOC Runbooks (<span id="wfCount">0</span>)</strong><div style="font-size:12.5px;color:var(--muted);">Run, clone, customize, or create new ADK 2.0 ISP workflows.</div></div>
+        <div><strong style="font-size:16px;">Multi-Agent Workflows (<span id="wfCount">0</span>)</strong><div style="font-size:12.5px;color:var(--muted);">Design, configure, run, clone, share, or import ADK 2.0 multi-agent DAGs.</div></div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <input type="text" id="wfSearch" placeholder="Filter ISP workflows..." style="width:220px;" oninput="renderWorkflowList()" />
-          <button class="btn" onclick="createNewWorkflow()">+ Create ISP Workflow</button>
+          <input type="text" id="wfSearch" placeholder="Filter workflows..." style="width:200px;" oninput="renderWorkflowList()" />
+          <button class="btn btn-secondary" onclick="triggerImportWorkflow()">⬆ Import JSON</button>
+          <button class="btn" onclick="createNewWorkflow()">+ Create Workflow</button>
+          <input type="file" id="wfImportInput" accept=".json" style="display:none;" onchange="handleImportWorkflow(this)" />
         </div>
       </div>
             <div class="panel" style="border:1.5px solid #6366f1;background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(14,165,233,0.06));">
@@ -130,7 +132,7 @@
           <div id="aiPresetChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
         </div>
         <div style="display:flex;gap:10px;align-items:flex-start;">
-          <textarea id="aiWfPrompt" rows="2" placeholder="Describe the workflow you want AI to build (e.g., parallel checks, JoinNode, Python sandbox, MCP tools, CAB approval)..."></textarea>
+          <textarea id="aiWfPrompt" rows="2" placeholder="Describe the multi-agent workflow you want AI to build (e.g., parallel research analysts, JoinNode, Python sandbox math, MCP tools, human approval gate)..."></textarea>
           <button class="btn" id="aiGenBtn" style="min-width:185px;height:56px;background:linear-gradient(135deg,#6366f1,#2563eb);" onclick="window.AegisGen?.generateWorkflow()">✨ Generate Workflow</button>
         </div>
       </div>
@@ -146,28 +148,28 @@
             <button class="btn btn-secondary" style="padding:6px 11px;font-size:12px;" onclick="editCurrentWorkflow()">Edit in Studio</button>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
-            <button class="btn btn-secondary" style="padding:6px 11px;font-size:12px;" onclick="copyFullReport(this)">Copy MOP Brief</button>
+            <button class="btn btn-secondary" style="padding:6px 11px;font-size:12px;" onclick="copyFullReport(this)">Copy Summary</button>
             <span style="font-size:12px;color:var(--muted);">A2A: <code>/.well-known/agent.json</code></span>
           </div>
         </div>
         <div class="scenarios" id="scenarioBar"></div>
         <div style="display:flex;gap:10px;align-items:flex-start;">
           <textarea id="prompt" rows="2"></textarea>
-          <button class="btn" id="runBtn" style="min-width:165px;height:56px;" onclick="runAnalysis()">Execute Change</button>
+          <button class="btn" id="runBtn" style="min-width:165px;height:56px;" onclick="runAnalysis()">Run Workflow</button>
         </div>
       </div>
 
       <div id="pendingDrawer" class="pending-drawer hidden"></div>
       <div class="mode-bar">
         <div class="seg-control">
-          <button class="seg-btn active" id="segTrace" onclick="window.AegisUX?.setViewMode('trace')">NOC &amp; Design Trace</button>
+          <button class="seg-btn active" id="segTrace" onclick="window.AegisUX?.setViewMode('trace')">Agent Execution Trace</button>
           <button class="seg-btn" id="segExec" onclick="window.AegisUX?.setViewMode('exec')">Executive Summary</button>
         </div>
-        <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="window.print()">🖨 Export MOP PDF</button>
+        <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="window.print()">🖨 Export Report PDF</button>
       </div>
 
       <div class="dag-wrapper" id="enterpriseDagWrapper">
-        <div class="dag-header"><span><strong>ADK 2.0 ISP CHANGE TOPOLOGY</strong> — Parallel Blast + RPKI/DDoS + Headroom Math + Path Remediation + CAB</span><span class="runStateLabel">IDLE</span></div>
+        <div class="dag-header"><span><strong>ADK 2.0 MULTI-STAGE HYBRID DAG TOPOLOGY</strong> — Parallel LLM Agents + 0-Token Math + Join Barrier + HITL</span><span class="runStateLabel">IDLE</span></div>
         <svg id="dagSvg" viewBox="0 0 1060 215">
           <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#64748b"/></marker></defs>
           <path class="dag-edge" d="M68,108 L112,108" marker-end="url(#arrow)"/><path class="dag-edge" d="M225,95 L268,42" marker-end="url(#arrow)"/><path class="dag-edge" d="M225,108 L268,108" marker-end="url(#arrow)"/><path class="dag-edge" d="M225,122 L268,174" marker-end="url(#arrow)"/>
@@ -186,25 +188,25 @@
         </svg>
       </div>
 
-      <div class="dag-wrapper hidden" id="customDagWrapper"><div class="dag-header"><span><strong>DYNAMIC CUSTOM ISP WORKFLOW TOPOLOGY</strong></span><span class="runStateLabel">IDLE</span></div><svg id="customDagSvg"></svg></div>
+      <div class="dag-wrapper hidden" id="customDagWrapper"><div class="dag-header"><span><strong>DYNAMIC MULTI-AGENT WORKFLOW DAG TOPOLOGY</strong></span><span class="runStateLabel">IDLE</span></div><svg id="customDagSvg"></svg></div>
       <div id="ganttPanel" class="gantt-panel hidden"></div>
 
       <div class="kpi-grid" id="kpiGrid">
         <div class="kpi"><div class="label">N+1 Capacity Headroom (70% Rule)</div><div class="val" id="kpiThermal">--</div><div class="meta" id="kpiThermalMeta">Awaiting capacity engine</div><div class="gauge-track"><div class="gauge-fill" id="thermalGauge"></div></div></div>
         <div class="kpi"><div class="label">Annual Circuit OpEx Savings</div><div class="val" id="kpiSavings">--</div><div class="meta" id="kpiSavingsMeta">Transit / wavelength delta</div></div>
         <div class="kpi"><div class="label">Subscriber &amp; SLA Blast Radius</div><div class="val" id="kpiExposure">--</div><div class="meta" id="kpiExposureMeta">FTTH / BGP exposure</div></div>
-        <div class="kpi"><div class="label">NOC Gatekeeper Disposition</div><div class="val" id="kpiRoute" style="font-size:16px;">--</div><div class="meta" id="kpiRouteMeta">Policy router verdict</div></div>
+        <div class="kpi"><div class="label">Policy &amp; Gatekeeper Disposition</div><div class="val" id="kpiRoute" style="font-size:16px;">--</div><div class="meta" id="kpiRouteMeta">Policy router verdict</div></div>
       </div>
 
       <div id="redlinePanel" class="redline-panel hidden"></div>
 
-            <div id="sandboxPanel" class="hitl-banner hidden" style="border-color:#38bdf8;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;">
+      <div id="sandboxPanel" class="hitl-banner hidden" style="border-color:#38bdf8;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-          <strong style="font-size:15.5px;color:#38bdf8;">🛡 Sandbox Code Execution Approval Required (Zero-Trust Security Gate)</strong>
+          <strong style="font-size:15.5px;color:#38bdf8;">🛡 Sandbox Code Execution Approval Required (Human-in-the-Loop Security Gate)</strong>
           <span class="badge hitl" id="sandboxAgentBadge">Agent</span>
         </div>
         <div id="sandboxPurpose" style="font-size:13px;color:#cbd5e1;margin-bottom:10px;"></div>
-        <label style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;">Inspect or Edit Python Script Before Execution (Isolated · No Env/Secrets · No Network/FS)</label>
+        <label style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;">Inspect or Edit Python Script Before Execution (Isolated · No Env/Secrets · No Network/FS · Requires Reviewer Approval)</label>
         <textarea id="sandboxCodeEdit" rows="8" style="font-family:ui-monospace,monospace;font-size:12.5px;background:#020617;color:#4ade80;border:1px solid #334155;margin:6px 0 12px;"></textarea>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button class="btn btn-green" id="sandboxApproveBtn" onclick="window.AegisMCP?.decideSandbox(true)">✅ Approve &amp; Run in Sandbox</button>
@@ -213,17 +215,17 @@
       </div>
       <div id="hitlPanel" class="hitl-banner hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <strong style="font-size:16px;color:#fbbf24;">⏸ Workflow Paused — CAB Engineering Sign-Off Required (ADK RequestInput)</strong>
+          <strong style="font-size:16px;color:#fbbf24;">⏸ Workflow Paused — Human Approval &amp; Review Required (ADK RequestInput Gate)</strong>
           <span class="badge hitl" id="hitlSessionBadge">Paused</span>
         </div>
         <div class="hitl-grid">
           <div style="background:rgba(15,23,42,0.06);padding:14px;border-radius:8px;border:1px solid #f59e0b;"><div id="hitlSummary" style="font-size:13px;line-height:1.55;"></div></div>
           <div style="background:var(--surface);padding:14px;border-radius:8px;border:1px solid #f59e0b;">
-            <div class="field"><label>CAB Decision</label><select id="hitlAction"><option value="APPROVE_ALTERNATIVE">Approve Remediated ISP Path / Circuit</option><option value="APPROVE_AS_IS">Approve Proposed Cutover (CAB Override)</option><option value="REJECT_CHANGE">Reject Change — Hold Production Link</option></select></div>
-            <div class="field"><label>Final Selected Circuit</label><input type="text" id="hitlPart"/></div>
-            <div class="field"><label>CAB Approver (NOC / Design / VP)</label><input type="text" id="hitlApprover" value="Marcus Chen, VP Network Operations"/></div>
-            <div class="field"><label>MOP Authorization Rationale</label><input type="text" id="hitlRationale" value="Approved diverse compliant path to protect subscribers &amp; maintain N+1 headroom."/></div>
-            <button class="btn btn-green" id="resumeBtn" style="width:100%;" onclick="resumeHitl()">Authorize MOP &amp; Resume ADK Session</button>
+            <div class="field"><label>Reviewer Decision</label><select id="hitlAction"><option value="APPROVE_ALTERNATIVE">Approve Recommended Alternative</option><option value="APPROVE_AS_IS">Approve Proposed Workflow (Override)</option><option value="REJECT_CHANGE">Reject / Hold Execution</option></select></div>
+            <div class="field"><label>Selected Target / Parameter</label><input type="text" id="hitlPart"/></div>
+            <div class="field"><label>Reviewer / Approver</label><input type="text" id="hitlApprover" value="Engineering Review Lead"/></div>
+            <div class="field"><label>Authorization Rationale</label><input type="text" id="hitlRationale" value="Authorized compliant path and validated policy checks."/></div>
+            <button class="btn btn-green" id="resumeBtn" style="width:100%;" onclick="resumeHitl()">Authorize &amp; Resume ADK Session</button>
           </div>
         </div>
       </div>
@@ -248,14 +250,14 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
           <div class="field"><label>Workflow Name</label><input type="text" id="wfNameInput" oninput="editingWf.name=this.value;"/></div>
-          <div class="field"><label>Topology Mode</label><select id="modeSelect" onchange="editingWf.mode=this.value;renderConfigView();"><option value="custom_studio">Custom Graph Studio</option><option value="enterprise_dag">ISP 7-Stage Hybrid DAG</option></select></div>
+          <div class="field"><label>Topology Mode</label><select id="modeSelect" onchange="editingWf.mode=this.value;renderConfigView();"><option value="custom_studio">Custom Multi-Agent DAG</option><option value="enterprise_dag">Multi-Stage Hybrid Pipeline</option></select></div>
           <div class="field"><label>Description</label><input type="text" id="wfDescInput" oninput="editingWf.description=this.value;"/></div>
           <div class="field"><label>Default Prompt</label><input type="text" id="wfPromptInput" oninput="editingWf.default_prompt=this.value;"/></div>
         </div>
       </div>
 
       <div class="panel hidden" id="enterpriseModeNotice" style="border-color:#f59e0b;background:rgba(245,158,11,0.08);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div><strong>Fixed Production Topology (ISP 7-Stage Hybrid DAG):</strong> You can edit agent models, prompts, and tools below. To freely add, delete, or rewire nodes &amp; edges, convert this copy to Custom Graph mode.</div>
+        <div><strong>Fixed Production Topology (Multi-Stage Hybrid Pipeline):</strong> You can edit agent models, prompts, and tools below. To freely add, delete, or rewire nodes &amp; edges, convert this copy to Custom Graph mode.</div>
         <button class="btn" style="padding:6px 12px;font-size:12px;" onclick="editingWf.mode='custom_studio';renderConfigView();window.AegisUX?.markUnsaved?.(true);">Unlock Custom Graph Editing</button>
       </div>
       <div class="dag-wrapper" id="studioPreviewWrapper">
@@ -282,8 +284,8 @@
 
     <section id="view-audit" class="hidden">
       <div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><strong style="font-size:15px;">CAB Change &amp; Incident Audit Ledger (Click any row to inspect/resume)</strong><button class="btn btn-secondary" onclick="loadAudit()">Refresh</button></div>
-        <div style="overflow-x:auto;"><table><thead><tr><th>Timestamp</th><th>Workflow</th><th>Change ID</th><th>Baseline → Final Circuit</th><th>Disposition</th><th>CAB Approver</th><th>Tokens / Cost</th><th>Status</th></tr></thead><tbody id="auditBody"></tbody></table></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><strong style="font-size:15px;">Execution &amp; Human Approval Audit Ledger (Click any row to inspect/resume)</strong><button class="btn btn-secondary" onclick="loadAudit()">Refresh</button></div>
+        <div style="overflow-x:auto;"><table><thead><tr><th>Timestamp</th><th>Workflow</th><th>Change ID</th><th>Baseline → Final Target</th><th>Disposition</th><th>Approver / Reviewer</th><th>Tokens / Cost</th><th>Status</th></tr></thead><tbody id="auditBody"></tbody></table></div>
       </div>
     </section>
 
@@ -306,16 +308,16 @@
 
     <section id="view-eval" class="hidden">
       <div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><strong style="font-size:15px;">ISP Golden Benchmark Suite (Congestion, PNI, RPKI/DDoS)</strong><button class="btn" id="evalBtn" onclick="runEvalSuite()">Run ISP Evals</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><strong style="font-size:15px;">Benchmark Evaluation Suite</strong><button class="btn" id="evalBtn" onclick="runEvalSuite()">Run Evals</button></div>
         <div id="evalSummary" style="margin-bottom:12px;font-weight:700;"></div>
-        <table><thead><tr><th>Change ID</th><th>Scenario</th><th>Verdict</th><th>Expected → Actual Route</th><th>Expected → Actual Remediation</th><th>Latency</th></tr></thead><tbody id="evalBody"></tbody></table>
+        <table><thead><tr><th>Run / Case ID</th><th>Scenario</th><th>Verdict</th><th>Expected → Actual Route</th><th>Expected → Actual Output</th><th>Latency</th></tr></thead><tbody id="evalBody"></tbody></table>
       </div>
     </section>
   </main>
 
   <div id="toastStack" class="toast-stack"></div>
   <div id="confirmModal" class="modal-backdrop hidden"><div class="modal-box"><strong id="modalTitle" style="font-size:16px;">Confirm</strong><p id="modalMsg" style="font-size:13.5px;color:var(--muted);margin:10px 0 18px;"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn btn-secondary" id="modalCancel">Cancel</button><button class="btn btn-danger" style="padding:8px 14px;font-size:13px;" id="modalOk">Delete</button></div></div></div>
-  <div id="cmdPalette" class="cmd-backdrop hidden"><div class="cmd-box"><input id="cmdInput" class="cmd-input" placeholder="Search ISP scenarios, workflows, or actions... (Esc)" /><div id="cmdList" class="cmd-list"></div></div></div>
+  <div id="cmdPalette" class="cmd-backdrop hidden"><div class="cmd-box"><input id="cmdInput" class="cmd-input" placeholder="Search workflows, scenarios, or actions... (Esc)" /><div id="cmdList" class="cmd-list"></div></div></div>
 
   <script>
     const ENTERPRISE_NODES = [
@@ -338,8 +340,8 @@
     }
     function copyNodeOutput(id, btn) { const e = document.getElementById(`out-${id}`); copyText(e?.dataset.rawJson || e?.textContent || '(Empty)', btn); }
     function copyFullReport(btn) {
-      const lines = [`# ${activeWf?.name || 'NetPulse'} MOP Report`, `Prompt: ${document.getElementById('prompt').value.trim()}`, ''];
-      if (lastStateSnapshot.certificate?.certificate_id) lines.push('## MOP Certificate', JSON.stringify(lastStateSnapshot.certificate, null, 2), '');
+      const lines = [`# ${activeWf?.name || 'Agent Studio'} Execution Report`, `Prompt: ${document.getElementById('prompt').value.trim()}`, ''];
+      if (lastStateSnapshot.certificate?.certificate_id) lines.push('## Execution Certificate', JSON.stringify(lastStateSnapshot.certificate, null, 2), '');
       getDisplayNodes().forEach(n => { const e = document.getElementById(`out-${n.id}`); const t = e?.dataset.rawJson || e?.textContent?.trim(); if (t) lines.push(`## ${n.label}`, t, ''); });
       copyText(lines.join('\n'), btn);
     }
@@ -386,17 +388,57 @@
             <div><strong style="font-size:15px;">${w.name}</strong><div style="font-size:11.5px;color:var(--muted);"><code>${w.id}</code></div></div>
             <span class="badge ${w.mode==='enterprise_dag'?'det':'llm'}">${w.mode==='enterprise_dag'?'Hybrid DAG':'Custom'}</span>
           </div>
-          <div style="font-size:13px;">${w.description || 'Custom ISP workflow'}</div>
+          <div style="font-size:13px;">${w.description || 'Custom multi-agent workflow'}</div>
           <div class="wf-meta"><span>📦 ${w.node_count} nodes</span><span>🔗 ${w.edge_count} edges</span><span>🤖 ${(w.models||[]).join(', ')||'Default'}</span></div>
           <div style="font-size:11px;color:var(--muted);">Updated: ${w.updated_at}</div>
           <div class="wf-actions">
             <button class="btn" style="padding:6px 12px;font-size:12px;" onclick="runWorkflowFromList('${w.id}')">▶ Run</button>
             <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="editWorkflowFromList('${w.id}')">✎ Edit</button>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="exportWorkflowJson('${w.id}')">⬇ Export</button>
             <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="cloneWorkflow('${w.id}')">⧉ Clone</button>
             <button class="btn-danger" onclick="deleteWorkflow('${w.id}')">Delete</button>
           </div>`;
         grid.appendChild(card);
       });
+    }
+
+    async function exportWorkflowJson(wfId) {
+      try {
+        const res = await fetch(`/api/workflows/${wfId}`);
+        if (!res.ok) throw new Error('Failed to fetch workflow');
+        const wf = await res.json();
+        const blob = new Blob([JSON.stringify(wf, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `${wfId}.json`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        window.AegisUX?.toast?.(`Exported "${wf.name}" to ${wfId}.json`, 'ok');
+      } catch (err) { window.showError(`Export failed: ${err.message}`); }
+    }
+
+    function triggerImportWorkflow() {
+      const el = document.getElementById('wfImportInput');
+      if (el) { el.value = ''; el.click(); }
+    }
+
+    async function handleImportWorkflow(fileInput) {
+      const file = fileInput?.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON format');
+        const res = await fetch('/api/workflows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(parsed),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Import failed');
+        window.AegisUX?.toast?.(`Imported workflow "${data.workflow.name}"!`, 'ok');
+        await loadWorkflowList();
+        await loadActiveWorkflow(data.workflow.id);
+        renderCommandCenter();
+      } catch (err) { window.showError(`Import error: ${err.message}`); }
     }
 
     async function loadActiveWorkflow(wfId) { activeWf = await (await fetch(`/api/workflows/${wfId}`)).json(); populateActiveWfSelect(); document.getElementById('prompt').value = activeWf.default_prompt || meta.scenarios?.[0]?.prompt || ''; }
@@ -407,13 +449,13 @@
     function createNewWorkflow() {
       const uid = Math.random().toString(36).slice(2, 6);
       editingWf = {
-        id:`isp_runbook_${uid}`, name:`Custom ISP Runbook ${uid.toUpperCase()}`, description:'Custom multi-agent ISP NOC/Design workflow.',
-        mode:'custom_studio', default_prompt:meta.scenarios?.[0]?.prompt || '',
+        id:`wf_${uid}`, name:`Custom Workflow ${uid.toUpperCase()}`, description:'Custom multi-agent DAG workflow.',
+        mode:'custom_studio', default_prompt:'Analyze this request and produce comprehensive, verified recommendations.',
         nodes:[
-          {id:'topology_step',type:'agent',model:meta.models[0],instruction:'Use `lookup_network_topology` on circuits mentioned.',tools:['lookup_network_topology'],output_key:'step1'},
-          {id:'sla_step',type:'agent',model:meta.models[0],instruction:'Use `check_bgp_and_sla_compliance` and issue CAB recommendation.',tools:['check_bgp_and_sla_compliance'],output_key:'step2'}
+          {id:'researcher',type:'agent',model:meta.models?.[0]||'gemini-3.8-flash',instruction:'Analyze the user prompt thoroughly and structure key findings.',tools:[],output_key:'research_findings'},
+          {id:'synthesizer',type:'agent',model:meta.models?.[0]||'gemini-3.8-flash',instruction:'Synthesize the findings from {research_findings?} and generate actionable recommendations.',tools:[],output_key:'final_output'}
         ],
-        edges:[{source:'START',target:'topology_step'},{source:'topology_step',target:'sla_step'}]
+        edges:[{source:'START',target:'researcher'},{source:'researcher',target:'synthesizer'}]
       };
       isNewWorkflow = true; window.AegisUX?.setSelectedNode?.(null); switchTab('config');
     }

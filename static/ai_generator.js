@@ -1,8 +1,8 @@
 (() => {
   const PRESETS = [
-    'Build a 4-stage BGP security audit with parallel RPKI check + PeeringDB MCP lookup, a JoinNode, and a CAB approval gate',
-    'Create a 3-step capacity & cost analyzer that pulls topology and uses run_python_sandbox to compute 12-month ROI',
-    'Design a 5-node parallel pros vs cons architecture review with a JoinNode and final executive verdict',
+    'Design a 4-node research & competitive analysis pipeline with 2 parallel analysts, a JoinNode, and an executive synthesizer',
+    'Build a Python sandbox math engine that drafts code, pauses for human approval, and verifies statistical models',
+    'Create a 4-stage network change control audit with parallel RPKI check, external MCP lookup, JoinNode, and human sign-off',
   ];
 
   async function generateWorkflow() {

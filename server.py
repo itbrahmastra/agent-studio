@@ -46,10 +46,22 @@ except Exception:
     SESSION_BACKEND = "memory"
 
 WORKFLOWS_DIR = Path("workflows")
-AUDIT_DB_PATH = Path("netpulse_audit.db")
-SESSION_DB_PATH = "netpulse_sessions.db"
-APP_NAME = "netpulse_isp_studio"
-USER_ID = "noc_lead_engineer"
+# Migrate legacy db names if present
+if Path("netpulse_audit.db").exists() and not Path("studio_audit.db").exists():
+    try:
+        Path("netpulse_audit.db").rename("studio_audit.db")
+    except Exception:
+        pass
+if Path("netpulse_sessions.db").exists() and not Path("studio_sessions.db").exists():
+    try:
+        Path("netpulse_sessions.db").rename("studio_sessions.db")
+    except Exception:
+        pass
+
+AUDIT_DB_PATH = Path("studio_audit.db") if Path("studio_audit.db").exists() or not Path("netpulse_audit.db").exists() else Path("netpulse_audit.db")
+SESSION_DB_PATH = "studio_sessions.db" if Path("studio_sessions.db").exists() or not Path("netpulse_sessions.db").exists() else "netpulse_sessions.db"
+APP_NAME = "agent_studio"
+USER_ID = "studio_lead"
 DEFAULT_WF_ID = "isp_core_change_control"
 
 
@@ -197,7 +209,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="NetPulse ISP Multi-Workflow Control Plane", lifespan=lifespan)
+app = FastAPI(title="Agent Studio · Multi-Agent Workflow Control Plane", lifespan=lifespan)
 Path("static").mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -267,7 +279,7 @@ async def serve_ui():
 async def a2a_agent_card():
     wfs = list_all_workflows()
     return JSONResponse({
-        "name": "NetPulse ISP Multi-Workflow Control Plane",
+        "name": "Agent Studio · Multi-Agent Workflow Control Plane",
         "version": "2.3.0",
         "capabilities": {"streaming": True, "humanInTheLoop": True, "mcpConnectors": True, "sandboxApproval": True},
         "skills": [{"id": w["id"], "name": w["name"], "description": w["description"]} for w in wfs],
@@ -311,7 +323,7 @@ async def api_generate_workflow(req: GenerateWorkflowRequest):
 
 @app.post("/api/workflows")
 async def api_create_workflow(config: dict):
-    wf_id = slugify_wf_id(config.get("id") or config.get("name") or f"isp_wf_{uuid.uuid4().hex[:5]}")
+    wf_id = slugify_wf_id(config.get("id") or config.get("name") or f"wf_{uuid.uuid4().hex[:5]}")
     if (WORKFLOWS_DIR / f"{wf_id}.json").exists():
         wf_id = f"{wf_id}_{uuid.uuid4().hex[:4]}"
     config["id"] = wf_id

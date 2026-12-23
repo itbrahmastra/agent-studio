@@ -1,36 +1,54 @@
-# Agent Studio · NetPulse Control Plane
+# Agent Studio · Multi-Agent Workflow Control Plane
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Google ADK 2.0](https://img.shields.io/badge/Google%20ADK-2.0-brightgreen.svg)](https://github.com/google/agent-development-kit)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 
-**Agent Studio (NetPulse Control Plane)** is an autonomous ISP Network Operations Center (NOC) and Network Engineering multi-agent workflow orchestration platform. Powered by **Google Agent Development Kit (ADK 2.0)** and **FastAPI**, it provides an interactive visual control plane for designing, evaluating, testing, and executing mission-critical autonomous network workflows with strict policy guardrails.
+**Agent Studio** is a general-purpose, autonomous multi-agent workflow orchestration and visual control plane powered by **Google Agent Development Kit (ADK 2.0)** and **FastAPI**. It empowers engineers, developers, and researchers to design, configure, observe, and share multi-agent Directed Acyclic Graphs (DAGs) in action—from complex enterprise operations to scientific research, creative synthesis, and automated code execution.
+
+---
+
+## What is Agent Studio?
+
+Agent Studio provides an end-to-end environment for building and running autonomous multi-agent systems:
+
+- **Compose & Configure Multi-Agent DAGs**: Visually construct workflows with sequential pipelines, parallel fan-out/fan-in barriers (`JoinNode`), and conditional policy routing. Assign models (Gemini Flash, Flash-Lite, Pro), custom system prompts, and tools per node.
+- **See Agents in Action**: Watch live execution across interactive animated DAG graphs, real-time Server-Sent Events (SSE) streaming per agent stage, latency waterfall charts, and comprehensive token consumption & model inference cost tracking.
+- **Share Workflows with Others**: Export and import complete workflow configurations as portable JSON files with a single click. Easily clone, share, and collaborate with team members on custom agent pipelines.
+- **Model Context Protocol (MCP) Integration**: Connect external tools dynamically across any remote HTTP or local Stdio MCP server (e.g., custom APIs, databases, PeeringDB, Playwright, cloud infra).
+- **Sandboxed Python Execution with Human-in-the-Loop (HITL) Gate**: Run code in an isolated zero-trust sandbox (no network/FS/secrets) with a **Man-in-the-Middle approval gate** where human reviewers can inspect, edit, approve, or reject scripts before execution.
+- **Natural Language Workflow Synthesizer**: Describe any desired workflow in plain English, and Gemini will automatically architect a valid, executable multi-agent DAG.
+- **Rich Domain Templates Included**: Comes out-of-the-box with templates spanning ISP NOC network engineering, physics education (Newton's Laws), and sandbox audit pipelines.
 
 ---
 
 ## Key Highlights
 
-- **Multi-Agent Directed Acyclic Graph (DAG) Engine**: Orchestrate multi-stage workflows with sequential, parallel, and fan-out/join dependencies.
-- **Automated ISP Engineering & Risk Assessment**:
-  - **Topology & Blast Radius Analysis**: Real-time traffic, peering, and downstream impact calculation.
-  - **Compliance & Protocol Validation**: Automated BGP, RPKI, route hijacking, and SLA margin validation.
-  - **Financial Impact Modeling**: OPEX cost delta and outage penalty projection.
-  - **Automated Remediation & MOP**: Method of Procedure generation with pre/post-check scripts and rollback configurations.
-- **Human-in-the-Loop & Policy Guardrails**:
-  - Pre-tool validation enforcing change identifiers and format policies.
-  - Change Advisory Board (CAB) approval gating before high-impact configuration commits.
-  - Cryptographic verification certificate generation.
-- **Model Context Protocol (MCP) & Python Sandbox**:
-  - Dynamic discovery and runtime tool invocation across external MCP servers.
-  - Isolated Python sandbox for mathematical verification, latency simulations, and SLA checks.
-- **Natural Language Workflow Synthesizer**:
-  - Generate full multi-stage DAG configurations directly from natural language engineering prompts.
-- **Real-Time Observability & Telemetry**:
-  - Live Server-Sent Events (SSE) streaming per workflow stage.
-  - Comprehensive token consumption, wall-clock latency, and model inference cost metrics.
-  - Current vs. Proposed network state visual diffing.
-  - Export capabilities for MOP markdown, full run logs, and signed JSON audit packages.
+### 1. Visual Multi-Agent DAG Studio
+- **Graph Topology Builder**: Add, edit, connect, or delete agent nodes and dependency edges dynamically.
+- **Heterogeneous Model Routing**: Mix and match models across nodes—use lightweight 0-token math or fast Flash models for extraction, and advanced reasoning models for complex synthesis.
+- **Barrier Join Nodes**: Fan out into parallel worker agents and join their contextual outputs at synchronization barriers before proceeding.
+
+### 2. Live Telemetry & Observability
+- **Real-Time SSE Streaming**: Stream agent thoughts, intermediate tool invocations, and responses stage-by-stage as they occur.
+- **Cost & Latency Waterfall**: Instant per-node token accounting, wall-clock latency profiling, and estimated API inference cost calculation.
+- **Interactive DAG Animation**: Visual pulsing indicators, active glow states, and edge flow animations that reflect live execution state.
+
+### 3. Share & Export Workflows
+- **JSON Import / Export**: Download any workflow as a `.json` definition, or upload a JSON file to instantly load and run it.
+- **Multi-Format Export**: Export execution outputs as structured Markdown, Plaintext, or JSON bundles, or save directly to server staging folders.
+- **Verification Certificates**: Issue cryptographically committed execution certificates for mission-critical sign-offs.
+
+### 4. Model Context Protocol (MCP) Tool Integration
+- **Universal Transports**: Supports both local `stdio` subprocesses and remote `http` streaming MCP connectors.
+- **Dynamic Tool Discovery**: Query live MCP endpoints to inspect registered tools, parameters, and documentation.
+- **Node-Level Allowlisting**: Selectively attach specific MCP tools to individual agents in your workflow.
+
+### 5. Sandboxed Code Execution & Human Approval Gate
+- **AST Security Validation**: Analyzes generated Python scripts before execution, blocking dangerous imports (`os`, `sys`, `socket`, `subprocess`) and forbidden calls (`eval`, `exec`, `open`).
+- **Human-in-the-Loop (Man-in-the-Middle) Gate**: The workflow automatically pauses when code execution is requested. The operator can view the agent's intent, edit the script in-browser, and choose to approve or reject the run.
+- **Governance Sign-Off Gates**: Native Google ADK `RequestInput` integration allows workflows to pause for managerial or technical approval with full rationale logging.
 
 ---
 
@@ -38,13 +56,13 @@
 
 ```text
 .
-├── external_net_mcp.py       # Reference FastMCP service for external network tools
+├── external_net_mcp.py       # Reference FastMCP service demonstrating external MCP tools
 ├── index.html                # Single-page visual control plane & interactive DAG console
 ├── LICENSE                   # PolyForm Noncommercial License 1.0.0
-├── mcp_servers.json          # Configuration file for external MCP servers
+├── mcp_servers.json          # Configuration registry for external MCP connectors
 ├── agent_studio/             # Core multi-agent orchestration package
 │   ├── agent.py              # Google ADK workflow compiler, node runners & guardrails
-│   ├── catalog.py            # Network topology, mock DBs, starter workflows & pricing models
+│   ├── catalog.py            # Built-in workflows, topology databases & model pricing
 │   ├── sandbox_and_mcp.py    # MCP tool discovery, execution & secure Python sandbox
 │   ├── workflow_generator.py # Natural language prompt-to-DAG synthesis engine
 │   └── .env.example          # Environment variables template
@@ -53,7 +71,7 @@
 ├── server.py                 # FastAPI backend server with SSE streaming & REST APIs
 ├── static/                   # Static UI assets & interactive visualizers
 │   ├── ai_generator.js       # Natural language workflow generation UI logic
-│   ├── export_final.js       # MOP, certificate, and audit bundle export logic
+│   ├── export_final.js       # Output export & report staging logic
 │   ├── mcp_sandbox.js        # MCP server manager and sandbox testing UI
 │   ├── pro_ux.css            # Extended visual styling
 │   ├── pro_ux.js             # Extended UI interaction handling
@@ -62,7 +80,7 @@
 │   ├── viz.css               # Interactive DAG visualizer styling
 │   └── viz.js                # DAG layout and rendering engine
 ├── up.py                     # Convenience runner script
-└── workflows/                # Ready-to-run ISP and NOC operational workflows
+└── workflows/                # Ready-to-run multi-agent workflow definitions (JSON)
     ├── fast_circuit_opex_triage.json
     ├── isp_core_change_control.json
     ├── isp_ftth_bng_cutover.json
@@ -152,16 +170,18 @@ This starts an MCP service on `http://127.0.0.1:8765/sse` that can be queried an
 
 ---
 
-## Built-In Workflows
+## Built-In Workflows & Examples
 
-| Workflow Name | Focus Area | Description |
+Agent Studio includes rich example workflows that demonstrate various multi-agent patterns:
+
+| Workflow Name | Multi-Agent Pattern | Description |
 | :--- | :--- | :--- |
-| **ISP Core Change Control** | Backbone Engineering | Validates 400G core router migration, calculates blast radius, audits RPKI/SLA compliance, and drafts certified MOP. |
-| **FTTH BNG Cutover** | Access Network | Manages subscriber migration between Broadband Network Gateways (BNG) with zero session disruption. |
-| **Peering DDoS Triage** | Security & Transit | Detects transit anomalies, engages scrubbing centers, and calculates mitigation costs. |
-| **NOC BGP Incident Triage** | Route Health | Diagnoses routing leaks, flapping BGP sessions, and invalid route origin authorizations. |
+| **Newton's 3 Laws** | Parallel Fan-Out + JoinNode + ASCII Art | 9-node workflow with parallel law explainers, real-world examples, a JoinNode barrier, and an ASCII synthesizer. |
+| **Sandbox & MCP Deep Audit** | Tool Integration + HITL Sandbox | Discovers tools from external MCP servers, generates Python validation scripts, and pauses for human approval. |
+| **ISP Core Change Control** | Hybrid 7-Stage Pipeline + HITL | Multi-stage enterprise engineering DAG with topology analysis, RPKI/SLA audits, path remediation, and approval gate. |
+| **FTTH BNG Cutover** | Parallel Access Cutover | Coordinates subscriber migration between broadband network gateways with zero session disruption. |
+| **Peering DDoS Triage** | Security & Incident Response | Detects transit anomalies, engages mitigation scrubbing centers, and calculates cost impacts. |
 | **Transit OPEX Optimization** | Financial Engineering | Compares transit providers, calculates annual OPEX savings, and verifies SLA margins. |
-| **Sandbox & MCP Deep Audit** | Extensibility | Runs Python sandbox calculations and executes queries across connected MCP tools. |
 
 ---
 
