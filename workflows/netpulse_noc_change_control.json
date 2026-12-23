@@ -1,0 +1,59 @@
+{
+  "id": "netpulse_noc_change_control",
+  "name": "NetPulse NOC & Change Control Plane",
+  "description": "7-stage parallel Topology Blast + BGP/Zero-Trust + Headroom Math DAG with Path Remediation & CAB Sign-Off.",
+  "mode": "enterprise_dag",
+  "is_builtin": true,
+  "default_prompt": "Analyze CHG-2026-401: Decommission 100G circuit CKT-NYC-CHI-100G on CR-NYC-01 and shift traffic to CKT-NYC-CHI-BACKUP to reduce OpEx.",
+  "models": {
+    "topology_blast_analyst": "gemini-3.8-flash",
+    "network_compliance_auditor": "gemini-3.8-flash",
+    "path_remediation_architect": "gemini-4-hydrogen"
+  },
+  "nodes": [
+    {
+      "id": "topology_blast_analyst",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "BGP peers, downstream PoPs & N+1 redundancy.",
+      "instruction": "Call `lookup_network_topology` on BOTH current and proposed circuits. Summarize affected routers, BGP peers, and redundancy impact.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "topology_blast_report"
+    },
+    {
+      "id": "network_compliance_auditor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "SLA, RPKI, Zero-Trust & 70% utilization audit.",
+      "instruction": "Call `check_bgp_and_sla_compliance` for BOTH circuits. Check 70% N+1 headroom, 99.99% SLA, RPKI, and Zero-Trust encryption; issue disposition.",
+      "tools": [
+        "check_bgp_and_sla_compliance"
+      ],
+      "output_key": "compliance_brief"
+    },
+    {
+      "id": "path_remediation_architect",
+      "type": "agent",
+      "model": "gemini-4-hydrogen",
+      "description": "Designs compliant alternate paths on gate failure.",
+      "instruction": "Call `check_alternate_paths_and_circuits` for the failing circuit and select the best compliant N+1 diverse architecture.",
+      "tools": [
+        "check_alternate_paths_and_circuits"
+      ],
+      "output_key": "remediation_plan"
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "topology_blast_analyst"
+    },
+    {
+      "source": "topology_blast_analyst",
+      "target": "network_compliance_auditor"
+    }
+  ],
+  "updated_at": "2026-12-21 14:01 UTC"
+}

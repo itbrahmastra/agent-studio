@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NetPulse · Autonomous ISP NOC &amp; Network Design Control Plane</title>
+  <style>
+    :root { --bg:#f1f5f9; --surface:#fff; --nav:#0f172a; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --blue:#2563eb; --green:#16a34a; --amber:#d97706; --red:#dc2626; }
+    * { box-sizing:border-box; }
+    body { font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); margin:0; }
+    .navbar { background:var(--nav); color:#f8fafc; padding:14px 26px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #1e293b; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand-icon { width:34px; height:34px; border-radius:8px; background:linear-gradient(135deg,#0ea5e9,#6366f1); display:grid; place-items:center; font-weight:800; color:#fff; }
+    .brand h1 { font-size:17px; margin:0; }
+    .brand .sub { font-size:12px; color:#94a3b8; }
+    .nav-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .telemetry-pill { background:#1e293b; border:1px solid #334155; padding:6px 12px; border-radius:99px; font-size:12px; color:#cbd5e1; display:flex; align-items:center; gap:8px; }
+    .dot { width:8px; height:8px; border-radius:50%; background:#22c55e; }
+    .tabs { display:flex; gap:4px; background:#1e293b; padding:4px; border-radius:10px; flex-wrap:wrap; }
+    .tab-btn { background:transparent; color:#94a3b8; border:none; padding:7px 12px; border-radius:7px; font-weight:600; font-size:12.5px; cursor:pointer; }
+    .tab-btn.active { background:var(--blue); color:#fff; }
+    .container { max-width:1320px; margin:0 auto; padding:20px 24px 60px; }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:18px; }
+    .hidden { display:none !important; }
+    .btn { background:var(--blue); color:#fff; border:none; padding:8px 15px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer; }
+    .btn:disabled { background:#94a3b8; cursor:not-allowed; }
+    .btn-green { background:var(--green); }
+    .btn-secondary { background:#f8fafc; color:#334155; border:1px solid #cbd5e1; }
+    .btn-copy { background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:3px 9px; font-size:11px; border-radius:6px; cursor:pointer; font-weight:600; }
+    .btn-danger { background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; padding:6px 11px; font-size:12px; border-radius:8px; cursor:pointer; font-weight:600; }
+    textarea,input[type="text"],select { width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:13.5px; font-family:inherit; }
+    .wf-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:16px; }
+    .wf-card { background:var(--surface); border:1.5px solid var(--border); border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:10px; }
+    .wf-card.is-active { border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+    .wf-meta { display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); }
+    .wf-actions { display:flex; gap:8px; margin-top:auto; padding-top:10px; border-top:1px solid var(--border); flex-wrap:wrap; }
+    .scenarios { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+    .scenario-pill { background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; cursor:pointer; text-align:left; }
+    .scenario-pill .sc-id { font-size:11px; font-weight:700; color:#38bdf8; }
+    .scenario-pill .sc-title { font-size:12.5px; font-weight:600; }
+    .dag-wrapper { background:#0f172a; border-radius:12px; padding:14px 16px; margin-bottom:18px; color:#e2e8f0; border:1px solid #1e293b; overflow-x:auto; }
+    .dag-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:12px; color:#94a3b8; }
+    svg#dagSvg,svg#customDagSvg { width:100%; min-width:900px; height:215px; display:block; }
+    .dag-node rect { fill:#1e293b; stroke:#475569; stroke-width:1.5; rx:8; transition:all .25s; }
+    .dag-node text.title { fill:#f8fafc; font-size:11.5px; font-weight:700; }
+    .dag-node text.sub { fill:#94a3b8; font-size:10px; }
+    .dag-node.active rect { fill:#1e3a8a; stroke:#60a5fa; stroke-width:2.5; }
+    .dag-node.done rect { fill:#14532d; stroke:#4ade80; stroke-width:2; }
+    .dag-node.paused rect { fill:#78350f; stroke:#fbbf24; stroke-width:2.5; }
+    .dag-node.skipped rect { fill:#0f172a; stroke:#334155; stroke-dasharray:4 3; opacity:.5; }
+    .dag-edge { stroke:#475569; stroke-width:1.8; fill:none; }
+    .dag-edge.cond { stroke-dasharray:5 3; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:18px; }
+    .kpi { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+    .kpi .label { font-size:11px; text-transform:uppercase; font-weight:700; color:var(--muted); }
+    .kpi .val { font-size:22px; font-weight:800; margin:6px 0 4px; }
+    .kpi .meta { font-size:12px; color:var(--muted); }
+    .gauge-track { height:7px; background:#334155; border-radius:99px; overflow:hidden; margin-top:8px; }
+    .gauge-fill { height:100%; width:0%; transition:width .4s; }
+    .hitl-banner { background:linear-gradient(135deg,#fffbeb,#fef3c7); border:2px solid #f59e0b; border-radius:12px; padding:20px; margin-bottom:18px; }
+    .hitl-grid { display:grid; grid-template-columns:1.2fr 1fr; gap:18px; margin-top:12px; }
+    @media (max-width:820px){ .hitl-grid{ grid-template-columns:1fr; } }
+    .cert-banner { background:linear-gradient(135deg,#f0fdf4,#dcfce7); border:2px solid #16a34a; border-radius:12px; padding:18px; margin-bottom:18px; }
+    .pipeline { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; }
+    .card { background:var(--surface); border-radius:10px; padding:15px; border:1.5px solid var(--border); display:flex; flex-direction:column; min-height:190px; }
+    .card.active { border-color:var(--blue); }
+    .card.done { border-color:var(--green); }
+    .card.paused { border-color:var(--amber); }
+    .card.skipped { opacity:.55; border-style:dashed; }
+    .card-header { display:flex; justify-content:space-between; align-items:center; padding-bottom:9px; margin-bottom:10px; border-bottom:1px solid var(--border); gap:8px; }
+    .pill-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .badge { font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:99px; background:#e2e8f0; color:#475569; text-transform:uppercase; }
+    .badge.llm { background:#ede9fe; color:#6d28d9; }
+    .badge.det { background:#e0f2fe; color:#0369a1; }
+    .badge.hitl { background:#fef3c7; color:#b45309; }
+    .badge.join { background:#f1f5f9; color:#334155; }
+    .card.active .badge.status { background:#dbeafe; color:#1d4ed8; }
+    .card.done .badge.status { background:#dcfce7; color:#15803d; }
+    .card.paused .badge.status { background:#fef3c7; color:#b45309; }
+    .tool-log { font-family:ui-monospace,monospace; font-size:11.5px; background:#f8fafc; border-left:3px solid #64748b; padding:6px 8px; margin-bottom:6px; word-break:break-word; }
+    .tool-log.guard { border-left-color:var(--red); background:#fef2f2; color:#991b1b; }
+    .output { font-size:12.5px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .card-footer { margin-top:auto; padding-top:10px; font-size:11px; color:var(--muted); display:flex; justify-content:space-between; border-top:1px solid var(--border); }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th,td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--border); }
+    th { font-size:11px; text-transform:uppercase; color:var(--muted); background:#f8fafc; }
+    .error-banner { background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:12px; border-radius:8px; margin-bottom:16px; display:none; font-size:13px; }
+    .field { margin-bottom:10px; }
+    .field label { display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; text-transform:uppercase; }
+  </style>
+  <link rel="stylesheet" href="/static/viz.css?v=9" />
+  <link rel="stylesheet" href="/static/ux.css?v=9" />
+  <link rel="stylesheet" href="/static/pro_ux.css?v=9" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-icon">NP</div>
+      <div><h1>NetPulse · Autonomous ISP NOC &amp; Design Control Plane</h1><div class="sub">Google ADK 2.0 · Backbone DWDM, BGP RPKI/MANRS, DDoS Scrubbing &amp; CAB Governance</div></div>
+    </div>
+    <div class="nav-right">
+      <button class="dag-chip" id="cmdKBtn" onclick="window.AegisProUX?.openCmdPalette()">⌘K</button>
+      <button class="dag-chip" id="themeToggleBtn" onclick="window.AegisProUX?.toggleTheme()">☀ Light</button>
+      <button class="pending-pill hidden" id="pendingPill" onclick="window.AegisUX?.togglePending()">⏸ Pending CAB (<span id="pendingCount">0</span>)</button>
+      <div class="telemetry-pill"><span class="dot"></span><span id="backendPill">Session: ...</span><span>·</span><span id="costTicker">0 tok · $0.0000</span></div>
+      <div class="tabs">
+        <button class="tab-btn active" id="tabBtn-workflows" onclick="switchTab('workflows')">Runbooks &amp; Flows</button>
+        <button class="tab-btn" id="tabBtn-run" onclick="switchTab('run')">NOC / Design Center</button>
+        <button class="tab-btn" id="tabBtn-config" onclick="switchTab('config')">Workflow Studio</button>
+        <button class="tab-btn" id="tabBtn-audit" onclick="switchTab('audit')">CAB Audit Ledger</button>
+        <button class="tab-btn" id="tabBtn-mcp" onclick="switchTab('mcp')">MCP Connectors</button>
+        <button class="tab-btn" id="tabBtn-eval" onclick="switchTab('eval')">SLA Evals</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errorBanner" class="error-banner"></div>
+
+    <section id="view-workflows">
+      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div><strong style="font-size:16px;">ISP Network Workflows &amp; NOC Runbooks (<span id="wfCount">0</span>)</strong><div style="font-size:12.5px;color:var(--muted);">Run, clone, customize, or create new ADK 2.0 ISP workflows.</div></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="wfSearch" placeholder="Filter ISP workflows..." style="width:220px;" oninput="renderWorkflowList()" />
+          <button class="btn" onclick="createNewWorkflow()">+ Create ISP Workflow</button>
+        </div>
+      </div>
+            <div class="panel" style="border:1.5px solid #6366f1;background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(14,165,233,0.06));">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:15px;">✨ AI Prompt-to-Workflow Architect</strong>
+          <div id="aiPresetChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <textarea id="aiWfPrompt" rows="2" placeholder="Describe the workflow you want AI to build (e.g., parallel checks, JoinNode, Python sandbox, MCP tools, CAB approval)..."></textarea>
+          <button class="btn" id="aiGenBtn" style="min-width:185px;height:56px;background:linear-gradient(135deg,#6366f1,#2563eb);" onclick="window.AegisGen?.generateWorkflow()">✨ Generate Workflow</button>
+        </div>
+      </div>
+      <div class="wf-grid" id="wfGrid"></div>
+    </section>
+
+    <section id="view-run" class="hidden">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <strong style="font-size:13.5px;">Active Workflow:</strong>
+            <select id="activeWfSelect" style="width:320px;" onchange="selectWorkflowToRun(this.value)"></select>
+            <button class="btn btn-secondary" style="padding:6px 11px;font-size:12px;" onclick="editCurrentWorkflow()">Edit in Studio</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn btn-secondary" style="padding:6px 11px;font-size:12px;" onclick="copyFullReport(this)">Copy MOP Brief</button>
+            <span style="font-size:12px;color:var(--muted);">A2A: <code>/.well-known/agent.json</code></span>
+          </div>
+        </div>
+        <div class="scenarios" id="scenarioBar"></div>
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <textarea id="prompt" rows="2"></textarea>
+          <button class="btn" id="runBtn" style="min-width:165px;height:56px;" onclick="runAnalysis()">Execute Change</button>
+        </div>
+      </div>
+
+      <div id="pendingDrawer" class="pending-drawer hidden"></div>
+      <div class="mode-bar">
+        <div class="seg-control">
+          <button class="seg-btn active" id="segTrace" onclick="window.AegisUX?.setViewMode('trace')">NOC &amp; Design Trace</button>
+          <button class="seg-btn" id="segExec" onclick="window.AegisUX?.setViewMode('exec')">Executive Summary</button>
+        </div>
+        <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="window.print()">🖨 Export MOP PDF</button>
+      </div>
+
+      <div class="dag-wrapper" id="enterpriseDagWrapper">
+        <div class="dag-header"><span><strong>ADK 2.0 ISP CHANGE TOPOLOGY</strong> — Parallel Blast + RPKI/DDoS + Headroom Math + Path Remediation + CAB</span><span class="runStateLabel">IDLE</span></div>
+        <svg id="dagSvg" viewBox="0 0 1060 215">
+          <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#64748b"/></marker></defs>
+          <path class="dag-edge" d="M68,108 L112,108" marker-end="url(#arrow)"/><path class="dag-edge" d="M225,95 L268,42" marker-end="url(#arrow)"/><path class="dag-edge" d="M225,108 L268,108" marker-end="url(#arrow)"/><path class="dag-edge" d="M225,122 L268,174" marker-end="url(#arrow)"/>
+          <path class="dag-edge" d="M412,42 L448,95" marker-end="url(#arrow)"/><path class="dag-edge" d="M412,108 L448,108" marker-end="url(#arrow)"/><path class="dag-edge" d="M412,174 L448,122" marker-end="url(#arrow)"/><path class="dag-edge" d="M525,108 L556,108" marker-end="url(#arrow)"/>
+          <path class="dag-edge cond" d="M625,84 L665,44 L710,44" marker-end="url(#arrow)"/><path class="dag-edge cond" d="M676,108 L792,108" marker-end="url(#arrow)"/><path class="dag-edge" d="M840,66 L840,84" marker-end="url(#arrow)"/><path class="dag-edge" d="M905,108 L938,108" marker-end="url(#arrow)"/>
+          <g class="dag-node" transform="translate(10,88)"><rect width="58" height="40"/><text class="title" x="29" y="24" text-anchor="middle">START</text></g>
+          <g class="dag-node" id="dag-change_intake_parser" transform="translate(115,84)"><rect width="110" height="48"/><text class="title" x="55" y="21" text-anchor="middle">Intake Parser</text><text class="sub" x="55" y="36" text-anchor="middle">0-Token</text></g>
+          <g class="dag-node" id="dag-topology_blast_analyst" transform="translate(270,18)"><rect width="142" height="48"/><text class="title" x="71" y="21" text-anchor="middle">Topology &amp; Blast</text><text class="sub" x="71" y="36" text-anchor="middle">LLM · Parallel 1</text></g>
+          <g class="dag-node" id="dag-network_compliance_auditor" transform="translate(270,84)"><rect width="142" height="48"/><text class="title" x="71" y="21" text-anchor="middle">RPKI &amp; DDoS Audit</text><text class="sub" x="71" y="36" text-anchor="middle">LLM · Parallel 2</text></g>
+          <g class="dag-node" id="dag-sla_capacity_risk_engine" transform="translate(270,150)"><rect width="142" height="48"/><text class="title" x="71" y="21" text-anchor="middle">Capacity &amp; SLA</text><text class="sub" x="71" y="36" text-anchor="middle">0-Token Math</text></g>
+          <g class="dag-node" id="dag-analysis_join" transform="translate(450,84)"><rect width="75" height="48"/><text class="title" x="37" y="21" text-anchor="middle">JoinNode</text><text class="sub" x="37" y="36" text-anchor="middle">Barrier</text></g>
+          <g class="dag-node" id="dag-noc_gatekeeper_router" transform="translate(558,84)"><rect width="118" height="48"/><text class="title" x="59" y="21" text-anchor="middle">NOC Gatekeeper</text><text class="sub" x="59" y="36" text-anchor="middle">Policy Router</text></g>
+          <g class="dag-node" id="dag-path_remediation_architect" transform="translate(712,18)"><rect width="148" height="48"/><text class="title" x="74" y="21" text-anchor="middle">Path Remediation</text><text class="sub" x="74" y="36" text-anchor="middle">800G / PNI Fix</text></g>
+          <g class="dag-node" id="dag-cab_signoff_gate" transform="translate(794,84)"><rect width="112" height="48"/><text class="title" x="56" y="21" text-anchor="middle">CAB Sign-Off</text><text class="sub" x="56" y="36" text-anchor="middle">RequestInput</text></g>
+          <g class="dag-node" id="dag-mop_commit_executor" transform="translate(940,84)"><rect width="110" height="48"/><text class="title" x="55" y="21" text-anchor="middle">MOP Commit</text><text class="sub" x="55" y="36" text-anchor="middle">Release Cert</text></g>
+        </svg>
+      </div>
+
+      <div class="dag-wrapper hidden" id="customDagWrapper"><div class="dag-header"><span><strong>DYNAMIC CUSTOM ISP WORKFLOW TOPOLOGY</strong></span><span class="runStateLabel">IDLE</span></div><svg id="customDagSvg"></svg></div>
+      <div id="ganttPanel" class="gantt-panel hidden"></div>
+
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi"><div class="label">N+1 Capacity Headroom (70% Rule)</div><div class="val" id="kpiThermal">--</div><div class="meta" id="kpiThermalMeta">Awaiting capacity engine</div><div class="gauge-track"><div class="gauge-fill" id="thermalGauge"></div></div></div>
+        <div class="kpi"><div class="label">Annual Circuit OpEx Savings</div><div class="val" id="kpiSavings">--</div><div class="meta" id="kpiSavingsMeta">Transit / wavelength delta</div></div>
+        <div class="kpi"><div class="label">Subscriber &amp; SLA Blast Radius</div><div class="val" id="kpiExposure">--</div><div class="meta" id="kpiExposureMeta">FTTH / BGP exposure</div></div>
+        <div class="kpi"><div class="label">NOC Gatekeeper Disposition</div><div class="val" id="kpiRoute" style="font-size:16px;">--</div><div class="meta" id="kpiRouteMeta">Policy router verdict</div></div>
+      </div>
+
+      <div id="redlinePanel" class="redline-panel hidden"></div>
+
+            <div id="sandboxPanel" class="hitl-banner hidden" style="border-color:#38bdf8;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <strong style="font-size:15.5px;color:#38bdf8;">🛡 Sandbox Code Execution Approval Required (Zero-Trust Security Gate)</strong>
+          <span class="badge hitl" id="sandboxAgentBadge">Agent</span>
+        </div>
+        <div id="sandboxPurpose" style="font-size:13px;color:#cbd5e1;margin-bottom:10px;"></div>
+        <label style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;">Inspect or Edit Python Script Before Execution (Isolated · No Env/Secrets · No Network/FS)</label>
+        <textarea id="sandboxCodeEdit" rows="8" style="font-family:ui-monospace,monospace;font-size:12.5px;background:#020617;color:#4ade80;border:1px solid #334155;margin:6px 0 12px;"></textarea>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-green" id="sandboxApproveBtn" onclick="window.AegisMCP?.decideSandbox(true)">✅ Approve &amp; Run in Sandbox</button>
+          <button class="btn-danger" id="sandboxRejectBtn" style="padding:8px 16px;font-size:13px;" onclick="window.AegisMCP?.decideSandbox(false)">⛔ Reject Execution</button>
+        </div>
+      </div>
+      <div id="hitlPanel" class="hitl-banner hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:16px;color:#fbbf24;">⏸ Workflow Paused — CAB Engineering Sign-Off Required (ADK RequestInput)</strong>
+          <span class="badge hitl" id="hitlSessionBadge">Paused</span>
+        </div>
+        <div class="hitl-grid">
+          <div style="background:rgba(15,23,42,0.06);padding:14px;border-radius:8px;border:1px solid #f59e0b;"><div id="hitlSummary" style="font-size:13px;line-height:1.55;"></div></div>
+          <div style="background:var(--surface);padding:14px;border-radius:8px;border:1px solid #f59e0b;">
+            <div class="field"><label>CAB Decision</label><select id="hitlAction"><option value="APPROVE_ALTERNATIVE">Approve Remediated ISP Path / Circuit</option><option value="APPROVE_AS_IS">Approve Proposed Cutover (CAB Override)</option><option value="REJECT_CHANGE">Reject Change — Hold Production Link</option></select></div>
+            <div class="field"><label>Final Selected Circuit</label><input type="text" id="hitlPart"/></div>
+            <div class="field"><label>CAB Approver (NOC / Design / VP)</label><input type="text" id="hitlApprover" value="Marcus Chen, VP Network Operations"/></div>
+            <div class="field"><label>MOP Authorization Rationale</label><input type="text" id="hitlRationale" value="Approved diverse compliant path to protect subscribers &amp; maintain N+1 headroom."/></div>
+            <button class="btn btn-green" id="resumeBtn" style="width:100%;" onclick="resumeHitl()">Authorize MOP &amp; Resume ADK Session</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="certPanel" class="cert-banner hidden"></div>
+      <div id="finalExportBar" class="panel hidden" style="border:1.5px solid #22c55e;background:linear-gradient(135deg,rgba(34,197,94,0.08),rgba(14,165,233,0.06));"></div>
+      <div class="pipeline" id="runPipeline"></div>
+    </section>
+
+    <section id="view-config" class="hidden">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+          <div><strong style="font-size:16px;" id="studioHeader">Editing Workflow</strong><div style="font-size:12px;color:var(--muted);">ID: <code id="studioWfId">--</code></div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-secondary" onclick="switchTab('workflows')">← Library</button>
+            <button class="btn" onclick="addAgent()">+ Add Node</button>
+            <button class="btn-danger" id="topDelNodeBtn" onclick="deleteSelectedNode()" style="padding:8px 13px;font-size:13px;" disabled>🗑 Delete Node</button>
+            <button class="btn btn-green" onclick="saveStudioWorkflow(false)">Save &amp; Validate</button>
+            <button class="btn" style="background:#7c3aed;" onclick="saveStudioWorkflow(true)">Save &amp; Run →</button>
+            <span id="unsavedPill" class="unsaved-pill hidden">● Unsaved Changes</span><span id="saveStatus" style="font-size:13px;font-weight:600;"></span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+          <div class="field"><label>Workflow Name</label><input type="text" id="wfNameInput" oninput="editingWf.name=this.value;"/></div>
+          <div class="field"><label>Topology Mode</label><select id="modeSelect" onchange="editingWf.mode=this.value;renderConfigView();"><option value="custom_studio">Custom Graph Studio</option><option value="enterprise_dag">ISP 7-Stage Hybrid DAG</option></select></div>
+          <div class="field"><label>Description</label><input type="text" id="wfDescInput" oninput="editingWf.description=this.value;"/></div>
+          <div class="field"><label>Default Prompt</label><input type="text" id="wfPromptInput" oninput="editingWf.default_prompt=this.value;"/></div>
+        </div>
+      </div>
+
+      <div class="panel hidden" id="enterpriseModeNotice" style="border-color:#f59e0b;background:rgba(245,158,11,0.08);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div><strong>Fixed Production Topology (ISP 7-Stage Hybrid DAG):</strong> You can edit agent models, prompts, and tools below. To freely add, delete, or rewire nodes &amp; edges, convert this copy to Custom Graph mode.</div>
+        <button class="btn" style="padding:6px 12px;font-size:12px;" onclick="editingWf.mode='custom_studio';renderConfigView();window.AegisUX?.markUnsaved?.(true);">Unlock Custom Graph Editing</button>
+      </div>
+      <div class="dag-wrapper" id="studioPreviewWrapper">
+        <div class="dag-header"><span><strong>LIVE GRAPH PREVIEW</strong></span><span>Click any node to select, connect, or delete</span></div>
+        <svg id="studioDagSvg" style="width:100%;height:185px;"></svg>
+        <div id="studioSelectedBar" class="studio-sel-bar"></div>
+      </div>
+
+      <div class="panel" id="studioEdgesPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <strong>Connections (Edges) — Click ✕ on any chip to delete an edge</strong>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="edgeFromSel" style="width:185px;"></select>
+            <span>→</span>
+            <select id="edgeToSel" style="width:185px;"></select>
+            <button class="btn" style="padding:7px 13px;font-size:12.5px;" onclick="addEdge()">+ Connect Edge</button>
+          </div>
+        </div>
+        <div id="configEdges" class="edge-chips"></div>
+      </div>
+
+      <div class="pipeline" id="configAgents"></div>
+    </section>
+
+    <section id="view-audit" class="hidden">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><strong style="font-size:15px;">CAB Change &amp; Incident Audit Ledger (Click any row to inspect/resume)</strong><button class="btn btn-secondary" onclick="loadAudit()">Refresh</button></div>
+        <div style="overflow-x:auto;"><table><thead><tr><th>Timestamp</th><th>Workflow</th><th>Change ID</th><th>Baseline → Final Circuit</th><th>Disposition</th><th>CAB Approver</th><th>Tokens / Cost</th><th>Status</th></tr></thead><tbody id="auditBody"></tbody></table></div>
+      </div>
+    </section>
+
+        <section id="view-mcp" class="hidden">
+      <div class="panel">
+        <strong style="font-size:15.5px;">Add External MCP Connector (Remote HTTP or Local Stdio)</strong>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px;">
+          <div class="field"><label>Connector ID</label><input type="text" id="mcpNewId" placeholder="netbox_mcp" /></div>
+          <div class="field"><label>Display Name</label><input type="text" id="mcpNewName" placeholder="NetBox Inventory MCP" /></div>
+          <div class="field"><label>Transport</label><select id="mcpNewTransport"><option value="http">Remote HTTP (Streamable)</option><option value="stdio">Local Stdio Subprocess</option></select></div>
+          <div class="field"><label>HTTP URL (if HTTP)</label><input type="text" id="mcpNewUrl" placeholder="https://mcp.internal/mcp" /></div>
+          <div class="field"><label>Command (if Stdio)</label><input type="text" id="mcpNewCmd" placeholder="npx or python" /></div>
+          <div class="field"><label>Args (space-separated)</label><input type="text" id="mcpNewArgs" placeholder="-y @playwright/mcp@latest" /></div>
+        </div>
+        <div class="field"><label>Allowed Tools Allowlist (comma-separated, blank = all)</label><input type="text" id="mcpNewTools" placeholder="get_circuits, list_devices" /></div>
+        <button class="btn" onclick="window.AegisMCP?.addMcpServer()">+ Save MCP Connector</button>
+      </div>
+      <div class="wf-grid" id="mcpList"></div>
+    </section>
+
+    <section id="view-eval" class="hidden">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><strong style="font-size:15px;">ISP Golden Benchmark Suite (Congestion, PNI, RPKI/DDoS)</strong><button class="btn" id="evalBtn" onclick="runEvalSuite()">Run ISP Evals</button></div>
+        <div id="evalSummary" style="margin-bottom:12px;font-weight:700;"></div>
+        <table><thead><tr><th>Change ID</th><th>Scenario</th><th>Verdict</th><th>Expected → Actual Route</th><th>Expected → Actual Remediation</th><th>Latency</th></tr></thead><tbody id="evalBody"></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastStack" class="toast-stack"></div>
+  <div id="confirmModal" class="modal-backdrop hidden"><div class="modal-box"><strong id="modalTitle" style="font-size:16px;">Confirm</strong><p id="modalMsg" style="font-size:13.5px;color:var(--muted);margin:10px 0 18px;"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn btn-secondary" id="modalCancel">Cancel</button><button class="btn btn-danger" style="padding:8px 14px;font-size:13px;" id="modalOk">Delete</button></div></div></div>
+  <div id="cmdPalette" class="cmd-backdrop hidden"><div class="cmd-box"><input id="cmdInput" class="cmd-input" placeholder="Search ISP scenarios, workflows, or actions... (Esc)" /><div id="cmdList" class="cmd-list"></div></div></div>
+
+  <script>
+    const ENTERPRISE_NODES = [
+      {id:'change_intake_parser',label:'1. Intake Parser',kind:'det',desc:'0-Token Circuit Extractor'},
+      {id:'topology_blast_analyst',label:'2a. Topology & Blast',kind:'llm',desc:'Parallel 1 · BGP/FTTH'},
+      {id:'network_compliance_auditor',label:'2b. RPKI & DDoS Audit',kind:'llm',desc:'Parallel 2 · SLA/MANRS'},
+      {id:'sla_capacity_risk_engine',label:'2c. Capacity & SLA Math',kind:'det',desc:'0-Token 70% Rule'},
+      {id:'noc_gatekeeper_router',label:'3. NOC Gatekeeper',kind:'det',desc:'Policy Router'},
+      {id:'path_remediation_architect',label:'4. Path Remediation',kind:'llm',desc:'Conditional 800G/PNI'},
+      {id:'cab_signoff_gate',label:'5. CAB Sign-Off',kind:'hitl',desc:'RequestInput Pause'},
+      {id:'mop_commit_executor',label:'6. MOP Commit',kind:'det',desc:'Signed Release Cert'}
+    ];
+    var meta={tools:[],models:[],scenarios:[]}, workflowsList=[], activeWf=null, editingWf=null, isNewWorkflow=false, activePause=null, executedThisRun=new Set(), lastStateSnapshot={};
+
+    async function copyText(text, btnEl) {
+      let ok = false;
+      if (navigator.clipboard && window.isSecureContext) { try { await navigator.clipboard.writeText(text); ok = true; } catch {} }
+      if (!ok) { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText='position:fixed;left:-9999px;'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }
+      if (ok && btnEl) { const o = btnEl.textContent; btnEl.textContent = 'Copied!'; setTimeout(() => btnEl.textContent = o, 1500); }
+    }
+    function copyNodeOutput(id, btn) { const e = document.getElementById(`out-${id}`); copyText(e?.dataset.rawJson || e?.textContent || '(Empty)', btn); }
+    function copyFullReport(btn) {
+      const lines = [`# ${activeWf?.name || 'NetPulse'} MOP Report`, `Prompt: ${document.getElementById('prompt').value.trim()}`, ''];
+      if (lastStateSnapshot.certificate?.certificate_id) lines.push('## MOP Certificate', JSON.stringify(lastStateSnapshot.certificate, null, 2), '');
+      getDisplayNodes().forEach(n => { const e = document.getElementById(`out-${n.id}`); const t = e?.dataset.rawJson || e?.textContent?.trim(); if (t) lines.push(`## ${n.label}`, t, ''); });
+      copyText(lines.join('\n'), btn);
+    }
+    function showError(msg) { const e = document.getElementById('errorBanner'); e.style.display = msg ? 'block' : 'none'; e.textContent = msg || ''; }
+    function switchTab(tab) {
+      ['workflows','run','config','audit','eval','mcp'].forEach(t => { document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab); document.getElementById(`tabBtn-${t}`).classList.toggle('active', t === tab); });
+      showError('');
+      if (tab === 'workflows') loadWorkflowList();
+      if (tab === 'run') renderCommandCenter();
+      if (tab === 'config' && editingWf) renderConfigView();
+      if (tab === 'audit') loadAudit();
+      if (tab === 'mcp') window.AegisMCP?.renderMcpTab?.();
+    }
+
+    async function init() {
+      const [mR, wR] = await Promise.all([fetch('/api/meta'), fetch('/api/workflows')]);
+      meta = await mR.json(); workflowsList = (await wR.json()).workflows || [];
+      document.getElementById('backendPill').textContent = `Sessions: ${meta.session_backend.toUpperCase()}`;
+      const scBar = document.getElementById('scenarioBar'); scBar.innerHTML = '';
+      (meta.scenarios || []).forEach(sc => {
+        const b = document.createElement('button'); b.className = 'scenario-pill';
+        b.innerHTML = `<div class="sc-id">${sc.id} · ${sc.badge}</div><div class="sc-title">${sc.title}</div>`;
+        b.onclick = () => document.getElementById('prompt').value = sc.prompt;
+        scBar.appendChild(b);
+      });
+      await loadActiveWorkflow(workflowsList[0]?.id || 'isp_core_change_control');
+      editingWf = structuredClone(activeWf); renderWorkflowList(); renderCommandCenter();
+    }
+
+    async function loadWorkflowList() { workflowsList = (await (await fetch('/api/workflows')).json()).workflows || []; renderWorkflowList(); populateActiveWfSelect(); }
+    function populateActiveWfSelect() {
+      const sel = document.getElementById('activeWfSelect'); sel.innerHTML = '';
+      workflowsList.forEach(w => { const o = document.createElement('option'); o.value = w.id; o.textContent = `${w.name} (${w.mode==='enterprise_dag'?'Hybrid DAG':'Custom'})`; if (activeWf && w.id===activeWf.id) o.selected=true; sel.appendChild(o); });
+    }
+    function renderWorkflowList() {
+      const q = (document.getElementById('wfSearch').value || '').toLowerCase();
+      const filtered = workflowsList.filter(w => w.name.toLowerCase().includes(q) || w.id.toLowerCase().includes(q) || w.description.toLowerCase().includes(q));
+      document.getElementById('wfCount').textContent = workflowsList.length;
+      const grid = document.getElementById('wfGrid'); grid.innerHTML = '';
+      filtered.forEach(w => {
+        const card = document.createElement('div'); card.className = `wf-card ${activeWf && activeWf.id===w.id ? 'is-active' : ''}`;
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div><strong style="font-size:15px;">${w.name}</strong><div style="font-size:11.5px;color:var(--muted);"><code>${w.id}</code></div></div>
+            <span class="badge ${w.mode==='enterprise_dag'?'det':'llm'}">${w.mode==='enterprise_dag'?'Hybrid DAG':'Custom'}</span>
+          </div>
+          <div style="font-size:13px;">${w.description || 'Custom ISP workflow'}</div>
+          <div class="wf-meta"><span>📦 ${w.node_count} nodes</span><span>🔗 ${w.edge_count} edges</span><span>🤖 ${(w.models||[]).join(', ')||'Default'}</span></div>
+          <div style="font-size:11px;color:var(--muted);">Updated: ${w.updated_at}</div>
+          <div class="wf-actions">
+            <button class="btn" style="padding:6px 12px;font-size:12px;" onclick="runWorkflowFromList('${w.id}')">▶ Run</button>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="editWorkflowFromList('${w.id}')">✎ Edit</button>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="cloneWorkflow('${w.id}')">⧉ Clone</button>
+            <button class="btn-danger" onclick="deleteWorkflow('${w.id}')">Delete</button>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    async function loadActiveWorkflow(wfId) { activeWf = await (await fetch(`/api/workflows/${wfId}`)).json(); populateActiveWfSelect(); document.getElementById('prompt').value = activeWf.default_prompt || meta.scenarios?.[0]?.prompt || ''; }
+    async function selectWorkflowToRun(wfId) { await loadActiveWorkflow(wfId); renderCommandCenter(); renderWorkflowList(); }
+    async function runWorkflowFromList(wfId) { await loadActiveWorkflow(wfId); switchTab('run'); }
+    async function editWorkflowFromList(wfId) { editingWf = await (await fetch(`/api/workflows/${wfId}`)).json(); isNewWorkflow = false; window.AegisUX?.setSelectedNode?.(null); switchTab('config'); }
+    function editCurrentWorkflow() { if (activeWf) { editingWf = structuredClone(activeWf); isNewWorkflow = false; window.AegisUX?.setSelectedNode?.(null); switchTab('config'); } }
+    function createNewWorkflow() {
+      const uid = Math.random().toString(36).slice(2, 6);
+      editingWf = {
+        id:`isp_runbook_${uid}`, name:`Custom ISP Runbook ${uid.toUpperCase()}`, description:'Custom multi-agent ISP NOC/Design workflow.',
+        mode:'custom_studio', default_prompt:meta.scenarios?.[0]?.prompt || '',
+        nodes:[
+          {id:'topology_step',type:'agent',model:meta.models[0],instruction:'Use `lookup_network_topology` on circuits mentioned.',tools:['lookup_network_topology'],output_key:'step1'},
+          {id:'sla_step',type:'agent',model:meta.models[0],instruction:'Use `check_bgp_and_sla_compliance` and issue CAB recommendation.',tools:['check_bgp_and_sla_compliance'],output_key:'step2'}
+        ],
+        edges:[{source:'START',target:'topology_step'},{source:'topology_step',target:'sla_step'}]
+      };
+      isNewWorkflow = true; window.AegisUX?.setSelectedNode?.(null); switchTab('config');
+    }
+    async function cloneWorkflow(wfId) { await fetch(`/api/workflows/${wfId}/clone`, {method:'POST'}); await loadWorkflowList(); }
+    async function deleteWorkflow(wfId) { if (confirm(`Delete ${wfId}?`)) { await fetch(`/api/workflows/${wfId}`, {method:'DELETE'}); await loadWorkflowList(); } }
+
+    function drawDynamicGraph(svgId, wf, idPrefix='cdag-') {
+      const svg = document.getElementById(svgId); if (!svg || !wf) return;
+      const nodes = [{id:'START',type:'start'}, ...(wf.nodes||[])], edges = wf.edges || [], depth = {START:0};
+      for (let p=0; p<nodes.length+2; p++) edges.forEach(e => { if (depth[e.source]!==undefined) depth[e.target]=Math.max(depth[e.target]||0, depth[e.source]+1); });
+      const maxReached = Math.max(0, ...Object.values(depth));
+      const cols = {};
+      nodes.forEach(n => {
+        const isUnlinked = depth[n.id] === undefined;
+        n._unlinked = isUnlinked;
+        const d = isUnlinked ? maxReached + 1 : depth[n.id];
+        (cols[d] = cols[d] || []).push(n);
+      });
+      const maxCol = Math.max(...Object.keys(cols).map(Number), 1), maxRows = Math.max(...Object.values(cols).map(a=>a.length), 1);
+      const h = Math.max(180, maxRows*68+30), w = Math.max(760, (maxCol+1)*195);
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      const pos = {};
+      Object.entries(cols).forEach(([c, list]) => {
+        const x = 20 + Number(c)*185, stepY = h/(list.length+1);
+        list.forEach((n, i) => { const nw = n.id==='START'?70:145, nh=46; pos[n.id] = {x, y:stepY*(i+1)-nh/2, w:nw, h:nh, node:n}; });
+      });
+      let html = `<defs><marker id="arr-${svgId}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#64748b"/></marker></defs>`;
+      edges.forEach(e => { const a=pos[e.source], b=pos[e.target]; if (a&&b) html += `<path class="dag-edge" d="M${a.x+a.w},${a.y+a.h/2} L${b.x-2},${b.y+b.h/2}" marker-end="url(#arr-${svgId})"/>`; });
+      Object.entries(pos).forEach(([id, p]) => {
+        const sub = id==='START' ? 'Entry' : p.node._unlinked ? 'Standalone (Unlinked)' : (p.node.type==='join' ? 'JoinNode' : p.node.type==='hitl' ? 'CAB Gate' : (p.node.model||'Agent'));
+        html += `<g class="dag-node ${p.node._unlinked?'standalone':''}" id="${idPrefix}${id}" transform="translate(${p.x},${p.y})"><rect width="${p.w}" height="${p.h}"/><text class="title" x="${p.w/2}" y="20" text-anchor="middle">${id.slice(0,18)}</text><text class="sub" x="${p.w/2}" y="35" text-anchor="middle">${sub.slice(0,21)}</text></g>`;
+      });
+      svg.innerHTML = html;
+      if (svgId === 'studioDagSvg') {
+        if (window._studioPickSrc) document.getElementById(`${idPrefix}${window._studioPickSrc}`)?.classList.add('pick-src');
+        if (window._lastNewEdge) {
+          const [nf, nt] = window._lastNewEdge.split('->');
+          svg.querySelectorAll('path.dag-edge').forEach((pe, idx) => { if (edges[idx] && edges[idx].source===nf && edges[idx].target===nt) pe.classList.add('edge-new'); });
+        }
+      }
+    }
+
+    function getDisplayNodes() {
+      if (!activeWf || activeWf.mode === 'enterprise_dag') return ENTERPRISE_NODES;
+      return (activeWf.nodes || []).map((n, i) => ({id:n.id, label:`${i+1}. ${n.id}`, kind:n.type==='hitl'?'hitl':n.type==='join'?'join':'llm', desc:n.type==='join'?'Parallel Barrier':n.type==='hitl'?'RequestInput':n.model}));
+    }
+    function renderCommandCenter() {
+      if (!activeWf) return;
+      const isEnt = activeWf.mode === 'enterprise_dag';
+      document.getElementById('enterpriseDagWrapper').classList.toggle('hidden', !isEnt);
+      document.getElementById('customDagWrapper').classList.toggle('hidden', isEnt);
+      document.getElementById('kpiGrid').classList.toggle('hidden', !isEnt);
+      document.getElementById('scenarioBar').classList.toggle('hidden', !isEnt);
+      if (!isEnt) window.drawDynamicGraph('customDagSvg', activeWf, 'cdag-');
+      const c = document.getElementById('runPipeline'); c.innerHTML = '';
+      getDisplayNodes().forEach(n => {
+        const kl = n.kind==='det'?'0-TOKEN PYTHON':n.kind==='hitl'?'CAB GATE':n.kind==='join'?'JOIN BARRIER':'LLM AGENT';
+        const d = document.createElement('div'); d.className = 'card'; d.id = `card-${n.id}`;
+        d.innerHTML = `<div class="card-header"><div><strong>${n.label}</strong><div style="font-size:11px;color:var(--muted);">${n.desc}</div></div><div class="pill-row"><button class="btn-copy" onclick="copyNodeOutput('${n.id}',this)">Copy</button><span class="badge ${n.kind}">${kl}</span><span class="badge status" id="badge-${n.id}">Idle</span></div></div><div id="tools-${n.id}"></div><div class="output" id="out-${n.id}"></div><div class="card-footer"><span id="foot-tok-${n.id}">--</span><span id="foot-ms-${n.id}">--</span></div>`;
+        c.appendChild(d);
+      });
+    }
+    function setNodeState(agent, status) {
+      const card = document.getElementById(`card-${agent}`), badge = document.getElementById(`badge-${agent}`), dag = document.getElementById(`dag-${agent}`) || document.getElementById(`cdag-${agent}`);
+      if (card) card.className = `card ${status} ${card.classList.contains('is-collapsed')?'is-collapsed':''}`;
+      if (badge) badge.textContent = status==='active'?'Running...':status==='done'?'Complete':status==='paused'?'Paused (CAB)':status==='skipped'?'Skipped':'Idle';
+      if (dag) dag.setAttribute('class', `dag-node ${status}`);
+    }
+    function resetRunUI() {
+      window.AegisViz?.onReset(); window.AegisUX?.onReset(); window.AegisProUX?.onReset();
+      window.AegisMCP?.onReset();
+      window.AegisExport?.onReset();
+      showError(''); activePause = null; lastStateSnapshot = {}; executedThisRun.clear();
+      document.getElementById('hitlPanel').classList.add('hidden'); document.getElementById('certPanel').classList.add('hidden');
+      document.getElementById('costTicker').textContent = '0 tok · $0.0000';
+      document.querySelectorAll('.runStateLabel').forEach(el => el.textContent = 'RUNNING');
+      ['kpiThermal','kpiSavings','kpiExposure','kpiRoute'].forEach(id => document.getElementById(id).textContent = '--');
+      document.getElementById('thermalGauge').style.width = '0%';
+      document.querySelectorAll('.dag-node').forEach(el => el.setAttribute('class', 'dag-node'));
+      getDisplayNodes().forEach(n => { setNodeState(n.id, ''); ['tools-','out-'].forEach(p => { const e = document.getElementById(p+n.id); if (e) { e.innerHTML=''; delete e.dataset.formatted; delete e.dataset.rawJson; } }); ['foot-tok-','foot-ms-'].forEach(p => { const e = document.getElementById(p+n.id); if (e) e.textContent='--'; }); });
+    }
+    function applyStateSnapshot(st) {
+      lastStateSnapshot = st || {};
+      const m = st.metrics||{}, g = st.gatekeeper||{}, cert = st.certificate||{};
+      if (m.current_circuit) {
+        const margin = Number(m.headroom_margin_pct||0), tEl = document.getElementById('kpiThermal');
+        tEl.textContent = `${margin>=0?'+':''}${margin}%`;
+        tEl.style.color = margin<0?'var(--red)':'var(--green)';
+        document.getElementById('kpiThermalMeta').textContent = `${m.peak_traffic_gbps}G load on ${m.proposed_capacity_gbps}G (${m.utilization_pct}% vs 70% limit)`;
+        const gf = document.getElementById('thermalGauge');
+        gf.style.width = `${Math.max(8,Math.min(100,m.utilization_pct))}%`;
+        gf.style.background = margin<0?'var(--red)':'var(--green)';
+        const sav = Number(m.annual_savings_usd||0);
+        document.getElementById('kpiSavings').textContent = `$${sav.toLocaleString()}/yr`;
+        document.getElementById('kpiSavings').style.color = sav>=0?'var(--green)':'var(--red)';
+        document.getElementById('kpiSavingsMeta').textContent = `$${Number(m.current_annual_opex_usd).toLocaleString()} → $${Number(m.proposed_annual_opex_usd).toLocaleString()}/yr`;
+        document.getElementById('kpiExposure').textContent = `${Number(m.subscribers_impacted||0).toLocaleString()} Subs`;
+        document.getElementById('kpiExposureMeta').textContent = `${m.bgp_peers_impacted} BGP peers · $${Number(m.outage_penalty_per_hr_usd||0).toLocaleString()}/hr SLA risk`;
+      }
+      if (g.route) {
+        const rEl = document.getElementById('kpiRoute');
+        rEl.textContent = g.route==='NEEDS_ALTERNATIVE'?'PATH REMEDIATION':'FAST-TRACK MOP';
+        rEl.style.color = g.route==='NEEDS_ALTERNATIVE'?'var(--amber)':'var(--green)';
+        document.getElementById('kpiRouteMeta').textContent = g.recommended_action || '';
+      }
+      if (cert.certificate_id) {
+        const cp = document.getElementById('certPanel'); cp.classList.remove('hidden');
+        cp.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><strong style="font-size:15px;">✔ MOP Release Certificate: ${cert.certificate_id}</strong><div style="display:flex;gap:8px;"><button class="btn-copy" id="copyCertBtn">Copy JSON</button><span class="badge" style="background:#16a34a;color:#fff;">${cert.disposition}</span></div></div><div style="margin-top:8px;font-size:13px;"><strong>Change:</strong> ${cert.change_id} | <strong>Final Circuit:</strong> ${cert.final_selected_circuit} | <strong>Authorized By:</strong> ${cert.approved_by}<div><em>Rationale:</em> ${cert.rationale}</div></div>`;
+        document.getElementById('copyCertBtn').onclick = function(){ copyText(JSON.stringify(cert, null, 2), this); };
+      }
+    }
+
+    async function consumeSseStream(response) {
+      const reader = response.body.getReader(), dec = new TextDecoder(); let buf = '';
+      while (true) {
+        const {value, done} = await reader.read(); if (done) break;
+        buf += dec.decode(value, {stream:true}); const chunks = buf.split('\n\n'); buf = chunks.pop();
+        for (const c of chunks) {
+          if (!c.startsWith('data: ')) continue;
+          const evt = JSON.parse(c.slice(6));
+          window.AegisViz?.onEvent(evt); window.AegisUX?.onEvent(evt); window.AegisProUX?.onEvent(evt);
+          window.AegisMCP?.onEvent(evt);
+          window.AegisExport?.onEvent(evt);
+          if (evt.type==='error') showError(evt.message);
+          else if (evt.type==='node_start') { executedThisRun.add(evt.agent); setNodeState(evt.agent, 'active'); }
+          else if (evt.type==='node_complete') { if (!activePause || activePause.agent!==evt.agent) setNodeState(evt.agent,'done'); const fm=document.getElementById(`foot-ms-${evt.agent}`); if(fm) fm.textContent=`${evt.elapsed_ms} ms`; }
+          else if (evt.type==='tool') { executedThisRun.add(evt.agent); setNodeState(evt.agent,'active'); }
+          else if (evt.type==='policy_guard') { const el=document.getElementById(`tools-${evt.agent}`); if(el){const d=document.createElement('div'); d.className='tool-log guard'; d.textContent=`🛡 POLICY ${evt.verdict}: ${evt.reason}`; el.appendChild(d);} }
+          else if (evt.type==='message') { executedThisRun.add(evt.agent); const o=document.getElementById(`out-${evt.agent}`); if(o) o.textContent+=evt.text; }
+          else if (evt.type==='usage') { document.getElementById('costTicker').textContent=`${evt.total_tokens.toLocaleString()} tok · $${evt.total_cost_usd.toFixed(4)}`; const ft=document.getElementById(`foot-tok-${evt.agent}`); if(ft) ft.textContent=`${evt.model} · ${(evt.input_tokens+evt.output_tokens).toLocaleString()} tok ($${evt.cost_usd.toFixed(4)})`; }
+          else if (evt.type==='state_snapshot') applyStateSnapshot(evt.state);
+          else if (evt.type==='hitl_pause') {
+            activePause = {session_id:evt.session_id, interrupt_id:evt.interrupt_id, agent:evt.agent};
+            setNodeState(evt.agent, 'paused');
+            document.querySelectorAll('.runStateLabel').forEach(el => el.textContent = 'PAUSED (CAB)');
+            const p = evt.payload || {};
+            document.getElementById('hitlSessionBadge').textContent = `Session: ${evt.session_id.slice(0,8)}...`;
+            document.getElementById('hitlPart').value = p.recommended_circuit || '';
+            document.getElementById('hitlSummary').innerHTML = p.raw_message || (p.summary ? `<pre style="white-space:pre-wrap;margin:0;">${p.summary}</pre>` : `<div><strong>Change:</strong> ${p.change_id||'--'} | <strong>Route:</strong> ${p.route_taken||'--'}</div><div><strong>Proposed:</strong> ${p.proposed_circuit||'--'} → <strong>Recommended:</strong> <span style="color:#4ade80;font-weight:700;">${p.recommended_circuit||'--'}</span></div><div><strong>Annual Savings:</strong> $${Number(p.annual_savings_usd||0).toLocaleString()}/yr</div><div><strong>Flags:</strong> ${(p.failure_reasons||[]).join('; ')||'None'}</div>`);
+            document.getElementById('hitlPanel').classList.remove('hidden');
+          } else if (evt.type==='done') {
+            document.querySelectorAll('.runStateLabel').forEach(el => el.textContent = evt.paused ? 'PAUSED (CAB)' : 'COMPLETED');
+            getDisplayNodes().forEach(n => { if (activePause && n.id===activePause.agent) return; if (executedThisRun.has(n.id)) setNodeState(n.id,'done'); else if (!evt.paused) setNodeState(n.id,'skipped'); });
+            const jd = document.getElementById('dag-analysis_join'); if (jd) jd.setAttribute('class','dag-node done');
+          }
+        }
+      }
+    }
+
+    async function runAnalysis() {
+      const prompt = document.getElementById('prompt').value.trim(); if (!prompt || !activeWf) return;
+      resetRunUI(); const btn = document.getElementById('runBtn'); btn.disabled = true;
+      try {
+        const res = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt, workflow_id:activeWf.id})});
+        if (!res.ok) return showError((await res.json()).detail || 'Run failed');
+        await consumeSseStream(res);
+      } finally { btn.disabled = false; }
+    }
+    async function resumeHitl() {
+      if (!activePause) return;
+      const btn = document.getElementById('resumeBtn'); btn.disabled = true;
+      const payload = {session_id:activePause.session_id, interrupt_id:activePause.interrupt_id, workflow_id:activeWf?.id, action:document.getElementById('hitlAction').value, approver:document.getElementById('hitlApprover').value.trim()||'NOC Lead', rationale:document.getElementById('hitlRationale').value.trim(), selected_circuit:document.getElementById('hitlPart').value.trim()};
+      try {
+        document.getElementById('hitlPanel').classList.add('hidden'); setNodeState(activePause.agent,'done'); activePause = null;
+        const res = await fetch('/api/resume', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+        if (!res.ok) return showError((await res.json()).detail || 'Resume failed');
+        await consumeSseStream(res);
+      } finally { btn.disabled = false; }
+    }
+
+    function renderStudioPreview() {
+      const isEnt = !editingWf || editingWf.mode === 'enterprise_dag';
+      document.getElementById('studioPreviewWrapper')?.classList.toggle('hidden', isEnt);
+      document.getElementById('studioEdgesPanel')?.classList.toggle('hidden', isEnt);
+      if (!isEnt) window.drawDynamicGraph('studioDagSvg', editingWf, 'sdag-');
+    }
+
+    function removeStudioNode(idx) {
+      const node = editingWf.nodes[idx];
+      if (!node) return;
+      const rid = node.id;
+      editingWf.nodes.splice(idx, 1);
+      editingWf.edges = (editingWf.edges || []).filter(ed => ed.source !== rid && ed.target !== rid);
+      window.AegisUX?.setSelectedNode?.(null);
+      window.AegisUX?.markUnsaved?.(true);
+      window.AegisUX?.toast?.(`Deleted node "${rid}"`, 'info');
+      renderConfigView();
+    }
+
+    function removeEdge(idx) {
+      const ed = editingWf.edges[idx];
+      editingWf.edges.splice(idx, 1);
+      window.AegisUX?.markUnsaved?.(true);
+      window.AegisUX?.toast?.(`Deleted edge ${ed.source} → ${ed.target}`, 'info');
+      renderConfigView();
+    }
+
+    function quickLinkFromStart(id) {
+      if (!(editingWf.edges || []).some(e => e.source === 'START' && e.target === id)) {
+        editingWf.edges.push({ source: 'START', target: id });
+        window._lastNewEdge = `START->${id}`;
+        window.AegisUX?.markUnsaved?.(true);
+        renderConfigView();
+        setTimeout(() => { window._lastNewEdge = null; renderStudioPreview(); }, 1500);
+      }
+    }
+
+    function renderConfigView() {
+      if (!editingWf) return;
+      document.getElementById('studioHeader').textContent = isNewWorkflow ? 'Create New ISP Workflow' : `Editing: ${editingWf.name}`;
+      document.getElementById('studioWfId').textContent = editingWf.id;
+      document.getElementById('wfNameInput').value = editingWf.name || '';
+      document.getElementById('wfDescInput').value = editingWf.description || '';
+      document.getElementById('wfPromptInput').value = editingWf.default_prompt || '';
+      document.getElementById('modeSelect').value = editingWf.mode || 'custom_studio';
+      renderStudioPreview();
+      renderEdges();
+
+      const el = document.getElementById('configAgents'); el.innerHTML = '';
+      (editingWf.nodes || []).forEach((node, idx) => {
+        const inc = (editingWf.edges || []).filter(e => e.target === node.id).map(e => e.source);
+        const outg = (editingWf.edges || []).filter(e => e.source === node.id).map(e => e.target);
+        const card = document.createElement('div'); card.className = 'card';
+        card.innerHTML = `
+          <div class="card-header">
+            <div>
+              <strong>Node #${idx+1}: ${node.id}</strong>
+              <div class="conn-badges">
+                <span class="sp-pill ${inc.length?'ok':'warn'}">In: ${inc.join(', ')||'None'}</span>
+                <span class="sp-pill">Out: ${outg.join(', ')||'None'}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              ${!inc.length ? `<button class="btn-copy" onclick="quickLinkFromStart('${node.id}')">+ Link START</button>` : ''}
+              <button class="btn-danger" style="padding:4px 9px;font-size:11.5px;" onclick="removeStudioNode(${idx})">🗑 Delete</button>
+            </div>
+          </div>`;
+        const idIn = document.createElement('input'); idIn.type='text'; idIn.value=node.id;
+        idIn.onchange = e => { const o=node.id, n=e.target.value.trim().replace(/[^a-zA-Z0-9_]/g,'_')||o; node.id=n; e.target.value=n; (editingWf.edges||[]).forEach(ed=>{if(ed.source===o)ed.source=n;if(ed.target===o)ed.target=n;}); renderConfigView(); };
+        card.appendChild(wrapField('Node ID', idIn));
+        const tSel = document.createElement('select');
+        [['agent','LLM Agent'],['join','JoinNode (Parallel Barrier)'],['hitl','CAB Sign-Off Gate']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;if((node.type||'agent')===v)o.selected=true;tSel.appendChild(o);});
+        tSel.onchange = e => { node.type = e.target.value; renderConfigView(); };
+        card.appendChild(wrapField('Node Type', tSel));
+        if ((node.type||'agent')==='agent') {
+          const mSel = document.createElement('select');
+          meta.models.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;if(m===node.model)o.selected=true;mSel.appendChild(o);});
+          mSel.onchange = e => { node.model=e.target.value; renderStudioPreview(); };
+          card.appendChild(wrapField('Model', mSel));
+          const inst = document.createElement('textarea'); inst.rows=4; inst.value=node.instruction||''; inst.oninput=e=>node.instruction=e.target.value;
+          card.appendChild(wrapField('Instruction', inst));
+          const tb = document.createElement('div');
+          meta.tools.forEach(t=>{ const l=document.createElement('label'); l.style.cssText='display:flex;gap:8px;font-size:12.5px;margin-bottom:4px;'; const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=(node.tools||[]).includes(t.name); cb.onchange=e=>{node.tools=node.tools||[];if(e.target.checked&&!node.tools.includes(t.name))node.tools.push(t.name);if(!e.target.checked)node.tools=node.tools.filter(x=>x!==t.name);}; l.append(cb, t.name); tb.appendChild(l); });
+          card.appendChild(wrapField('Tools', tb));
+        } else if (node.type==='hitl') {
+          const i = document.createElement('input'); i.type='text'; i.value=node.instruction||'CAB sign-off required.'; i.oninput=e=>node.instruction=e.target.value;
+          card.appendChild(wrapField('Approval Prompt', i));
+        }
+        card.addEventListener('click', () => { window._selectedNodeFallback = node.id; window.AegisUX?.setSelectedNode?.(node.id); });
+        el.appendChild(card);
+      });
+    }
+    function wrapField(lbl, child) { const d=document.createElement('div'); d.className='field'; const l=document.createElement('label'); l.textContent=lbl; d.append(l,child); return d; }
+
+    function renderEdges() {
+      const el = document.getElementById('configEdges'); if (!el) return;
+      el.innerHTML = '';
+      const ids = (editingWf.nodes || []).map(n => n.id);
+      const fromSel = document.getElementById('edgeFromSel'), toSel = document.getElementById('edgeToSel');
+      if (fromSel && toSel) {
+        const pf = fromSel.value, pt = toSel.value;
+        fromSel.innerHTML = ['START', ...ids].map(id => `<option value="${id}">${id}</option>`).join('');
+        toSel.innerHTML = ids.map(id => `<option value="${id}">${id}</option>`).join('');
+        if (['START', ...ids].includes(pf)) fromSel.value = pf;
+        if (ids.includes(pt)) toSel.value = pt;
+      }
+      if (!(editingWf.edges || []).length) {
+        el.innerHTML = '<span style="font-size:12px;color:var(--muted);">No edges yet. Select From → To above and click + Connect Edge.</span>';
+        return;
+      }
+      (editingWf.edges || []).forEach((ed, i) => {
+        const chip = document.createElement('div');
+        chip.className = 'edge-chip';
+        chip.innerHTML = `<span>${ed.source} → ${ed.target}</span><button title="Delete edge" onclick="removeEdge(${i})">✕</button>`;
+        el.appendChild(chip);
+      });
+    }
+
+    function addAgent() {
+      const existing = new Set((editingWf.nodes || []).map(n => n.id));
+      let n = (editingWf.nodes || []).length + 1;
+      while (existing.has(`node_${n}`)) n++;
+      const id = `node_${n}`;
+      editingWf.nodes.push({id,type:'agent',model:meta.models[0],instruction:'Analyze ISP telemetry.',tools:['lookup_network_topology'],output_key:`${id}_out`});
+      window._selectedNodeFallback = id; window.AegisUX?.setSelectedNode?.(id);
+      renderConfigView();
+      const toSel = document.getElementById('edgeToSel'); if (toSel) toSel.value = id;
+      window.AegisUX?.markUnsaved?.(true);
+      window.AegisUX?.toast?.(`Added standalone node "${id}"`, 'info');
+    }
+
+    function addEdge() {
+      if (!editingWf.nodes?.length) return;
+      const src = document.getElementById('edgeFromSel')?.value || 'START';
+      const tgt = document.getElementById('edgeToSel')?.value || editingWf.nodes[0].id;
+      if (src === tgt) return showError('Self-loop edge not allowed.');
+      if ((editingWf.edges || []).some(e => e.source === src && e.target === tgt)) return showError(`Edge ${src} → ${tgt} already exists.`);
+      editingWf.edges.push({source: src, target: tgt});
+      window._lastNewEdge = `${src}->${tgt}`;
+      renderConfigView();
+      window.AegisUX?.markUnsaved?.(true);
+      window.AegisUX?.toast?.(`Connected ${src} → ${tgt}`, 'ok');
+      setTimeout(() => { window._lastNewEdge = null; renderStudioPreview(); }, 1500);
+    }
+
+    async function saveStudioWorkflow(andRun) {
+      showError('');
+      const r = await fetch(isNewWorkflow ? '/api/workflows' : `/api/workflows/${editingWf.id}`, {method:isNewWorkflow?'POST':'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(editingWf)});
+      const data = await r.json(); if (!r.ok) return showError(data.detail || 'Validation failed');
+      editingWf = data.workflow; isNewWorkflow = false; await loadWorkflowList(); await loadActiveWorkflow(editingWf.id);
+      if (andRun) switchTab('run');
+    }
+
+    async function loadAudit() {
+      const data = await (await fetch('/api/audit')).json(), body = document.getElementById('auditBody'); body.innerHTML = '';
+      (data.records||[]).forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.created_at||'--'}</td><td><strong>${r.workflow_name||r.workflow_id||'--'}</strong></td><td>${r.change_id}</td><td>${r.baseline_circuit} → <strong>${r.final_circuit}</strong></td><td>${r.disposition}</td><td>${r.approved_by}</td><td>${(r.total_tokens||0).toLocaleString()} / $${Number(r.estimated_cost_usd||0).toFixed(4)}</td><td><span class="badge">${r.status}</span></td>`;
+        body.appendChild(tr);
+      });
+    }
+    async function runEvalSuite() {
+      const btn = document.getElementById('evalBtn'); btn.disabled = true;
+      document.getElementById('evalSummary').textContent = 'Running 3 golden ISP scenarios...';
+      const body = document.getElementById('evalBody'); body.innerHTML = '';
+      try {
+        const data = await (await fetch('/api/eval', {method:'POST'})).json();
+        document.getElementById('evalSummary').textContent = `Scorecard: ${data.passed} / ${data.total} Passed`;
+        document.getElementById('evalSummary').style.color = data.passed===data.total ? 'var(--green)' : 'var(--red)';
+        (data.results||[]).forEach(r => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td><strong>${r.change_id}</strong></td><td>${r.title}</td><td><span class="badge" style="background:${r.passed?'#dcfce7':'#fee2e2'};color:${r.passed?'#15803d':'#b91c1c'};">${r.passed?'PASS':'FAIL'}</span></td><td>${r.expected_route} → <strong>${r.actual_route}</strong></td><td>${r.expected_alternative||'None'} → <strong>${r.actual_alternative||'None'}</strong></td><td>${r.latency_ms} ms</td>`;
+          body.appendChild(tr);
+        });
+      } finally { btn.disabled = false; }
+    }
+    window.addEventListener('aegis-restore-pause', e => { const pi = e.detail; activePause = {session_id:pi.session_id, interrupt_id:pi.interrupt_id, agent:pi.agent}; });
+    init();
+  </script>
+  <script src="/static/viz.js?v=9"></script>
+  <script src="/static/ux.js?v=9"></script>
+  <script src="/static/pro_ux.js?v=9"></script>
+  <script src="/static/mcp_sandbox.js?v=10"></script>
+  <script src="/static/ai_generator.js?v=1"></script>
+  <script src="/static/export_final.js?v=2"></script>
+</body>
+</html>

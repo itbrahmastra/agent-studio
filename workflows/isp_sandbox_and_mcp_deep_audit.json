@@ -1,0 +1,48 @@
+{
+  "id": "isp_sandbox_and_mcp_deep_audit",
+  "name": "ISP SRLG + 95th-Pct FinOps & Sandbox Audit (MCP + Approved Python)",
+  "description": "Calls external MCP server (SRLG conduits & 95th-percentile transit) + pauses for human approval before running Python sandbox math.",
+  "mode": "custom_studio",
+  "is_builtin": true,
+  "default_prompt": "Deep audit CHG-2026-401: Check SRLG conduit overlap between CKT-IAD-ORD-400G-PRI and CKT-IAD-ORD-100G-LAG, check 42-hour drain 95th-pct overage at 310 Gbps, and use run_python_sandbox to compute exact outage penalty vs 800G-ZR upgrade payback months.",
+  "nodes": [
+    {
+      "id": "mcp_srlg_finops_analyst",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Use the external MCP tools (`check_srlg_conduit_diversity`, `forecast_95th_transit_overage`, `lookup_peeringdb_asn`) and `lookup_network_topology` to gather physical SRLG conduit conflicts and 95th-percentile transit overage risks.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "mcp_servers": [
+        "isp_srlg_finops_mcp"
+      ],
+      "output_key": "mcp_findings",
+      "_unlinked": false
+    },
+    {
+      "id": "sandbox_payback_verifier",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Write a concise Python script and call `run_python_sandbox` to calculate: (1) total outage risk exposure, (2) 95th-pct burst penalty, and (3) exact ROI payback period in months for upgrading to CKT-IAD-ORD-800G-ZR ($235k/yr vs $420k/yr baseline assuming $45k one-time optics NRC). Print results clearly.",
+      "tools": [
+        "run_python_sandbox"
+      ],
+      "mcp_servers": [],
+      "output_key": "sandbox_verified_math",
+      "_unlinked": false
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "mcp_srlg_finops_analyst"
+    },
+    {
+      "source": "mcp_srlg_finops_analyst",
+      "target": "sandbox_payback_verifier"
+    }
+  ],
+  "workflow_name": "isp_sandbox_and_mcp_deep_audit",
+  "updated_at": "2026-12-21 16:57 UTC"
+}

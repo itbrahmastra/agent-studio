@@ -1,0 +1,59 @@
+{
+  "id": "isp_core_change_control",
+  "name": "ISP Core Backbone & CAB Change Control",
+  "description": "7-stage parallel Subscriber/BGP Blast + RPKI/MANRS/DDoS + Headroom Math DAG with Path Remediation & CAB Sign-Off.",
+  "mode": "enterprise_dag",
+  "is_builtin": true,
+  "default_prompt": "Analyze CHG-2026-401: Drain 400G DWDM backbone span CKT-IAD-ORD-400G-PRI on P-CORE-IAD-01 and shift 310 Gbps peering/transit traffic onto CKT-IAD-ORD-100G-LAG.",
+  "models": {
+    "topology_blast_analyst": "gemini-3.8-flash",
+    "network_compliance_auditor": "gemini-3.8-flash",
+    "path_remediation_architect": "gemini-4-hydrogen"
+  },
+  "nodes": [
+    {
+      "id": "topology_blast_analyst",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "FTTH/B2B subscriber blast, BGP peers & N+1 diversity.",
+      "instruction": "Call `lookup_network_topology` on BOTH current and proposed circuits. Summarize affected core/BNG routers, subscribers impacted, BGP peers, and N+1 redundancy impact.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "topology_blast_report"
+    },
+    {
+      "id": "network_compliance_auditor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "Carrier SLA, RPKI/MANRS, DDoS scrubbing & 70% headroom audit.",
+      "instruction": "Call `check_bgp_and_sla_compliance` for BOTH circuits. Verify 70% N+1 utilization limit, 99.99% SLA, RPKI ROA filtering, and DDoS scrubbing; issue disposition.",
+      "tools": [
+        "check_bgp_and_sla_compliance"
+      ],
+      "output_key": "compliance_brief"
+    },
+    {
+      "id": "path_remediation_architect",
+      "type": "agent",
+      "model": "gemini-4-hydrogen",
+      "description": "Selects diverse 800G ZR+ or scrubbed PNI remediation paths.",
+      "instruction": "Call `check_alternate_paths_and_circuits` for the failing circuit and select the highest-ROI compliant N+1 diverse ISP architecture.",
+      "tools": [
+        "check_alternate_paths_and_circuits"
+      ],
+      "output_key": "remediation_plan"
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "topology_blast_analyst"
+    },
+    {
+      "source": "topology_blast_analyst",
+      "target": "network_compliance_auditor"
+    }
+  ],
+  "updated_at": "2026-12-21 14:29 UTC"
+}

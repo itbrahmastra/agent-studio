@@ -1,0 +1,54 @@
+{
+  "id": "isp_peering_ddos_triage",
+  "name": "ISP NOC BGP Hijack, Peering & DDoS Triage",
+  "description": "3-stage NOC runbook assessing subscriber/BGP blast radius, RPKI/MANRS posture, and scrubbing reroute.",
+  "mode": "custom_studio",
+  "is_builtin": true,
+  "default_prompt": "NOC Alert: BGP route leak & scrubbing bypass risk on CKT-SJC-UNFILTERED-100G replacing CKT-SJC-SCRUB-100G at BNG-SJC-04.",
+  "nodes": [
+    {
+      "id": "subscriber_blast_inspector",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `lookup_network_topology` on both circuits and summarize FTTH/B2B subscriber impact, BGP peers, and SLA penalty exposure.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "noc_blast"
+    },
+    {
+      "id": "rpki_manrs_auditor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `check_bgp_and_sla_compliance` on both circuits. Flag missing RPKI ROA validation, DDoS scrubbing gaps, or SLA violations.",
+      "tools": [
+        "check_bgp_and_sla_compliance"
+      ],
+      "output_key": "noc_sla"
+    },
+    {
+      "id": "scrubbing_reroute_commander",
+      "type": "agent",
+      "model": "gemini-4-hydrogen",
+      "instruction": "Call `check_alternate_paths_and_circuits` on the non-compliant transit link and issue immediate NOC FlowSpec/BGP reroute commands.",
+      "tools": [
+        "check_alternate_paths_and_circuits"
+      ],
+      "output_key": "noc_failover"
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "subscriber_blast_inspector"
+    },
+    {
+      "source": "subscriber_blast_inspector",
+      "target": "rpki_manrs_auditor"
+    },
+    {
+      "source": "rpki_manrs_auditor",
+      "target": "scrubbing_reroute_commander"
+    }
+  ]
+}

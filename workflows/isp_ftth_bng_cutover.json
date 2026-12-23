@@ -1,0 +1,90 @@
+{
+  "id": "isp_ftth_bng_cutover",
+  "name": "ISP FTTH / BNG Parallel Cutover & CAB Gate",
+  "description": "Custom parallel workflow combining BNG capacity + optical SLA audits via JoinNode before NOC Shift Lead approval.",
+  "mode": "custom_studio",
+  "is_builtin": true,
+  "default_prompt": "Maintenance Cutover: Drain CKT-IAD-ORD-400G-PRI to CKT-IAD-ORD-100G-LAG on P-CORE-IAD-01.",
+  "nodes": [
+    {
+      "id": "bng_capacity_check",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `lookup_network_topology` on both circuits and check whether peak Gbps exceeds 70% of target capacity.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "bng_cap",
+      "_unlinked": false
+    },
+    {
+      "id": "optical_sla_check",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `check_bgp_and_sla_compliance` on both circuits and verify conduit diversity and 99.99% carrier SLA.",
+      "tools": [
+        "check_bgp_and_sla_compliance"
+      ],
+      "output_key": "opt_sla",
+      "_unlinked": false
+    },
+    {
+      "id": "cutover_join",
+      "type": "join",
+      "instruction": "",
+      "_unlinked": false
+    },
+    {
+      "id": "noc_shift_lead_approval",
+      "type": "hitl",
+      "instruction": "NOC Shift Lead: Review parallel BNG capacity & optical SLA checks before authorizing fiber drain.",
+      "_unlinked": false
+    },
+    {
+      "id": "node_5",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Analyze ISP telemetry.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "node_5_out",
+      "_unlinked": true
+    },
+    {
+      "id": "node_6",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Analyze ISP telemetry.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "node_6_out",
+      "_unlinked": true
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "bng_capacity_check"
+    },
+    {
+      "source": "START",
+      "target": "optical_sla_check"
+    },
+    {
+      "source": "bng_capacity_check",
+      "target": "cutover_join"
+    },
+    {
+      "source": "optical_sla_check",
+      "target": "cutover_join"
+    },
+    {
+      "source": "cutover_join",
+      "target": "noc_shift_lead_approval"
+    }
+  ],
+  "workflow_name": "isp_ftth_bng_cutover",
+  "updated_at": "2026-12-21 14:30 UTC"
+}

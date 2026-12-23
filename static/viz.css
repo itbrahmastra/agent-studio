@@ -1,0 +1,48 @@
+/* AegisPLM Live Animation & Waterfall Styles */
+.dag-wrapper { position: relative; background: radial-gradient(circle at top right, #16223a, #0b1120 70%); }
+.dag-controls { display: flex; gap: 8px; align-items: center; }
+.dag-chip { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 3px 9px; border-radius: 6px; font-size: 11px; cursor: pointer; font-weight: 600; }
+.dag-chip:hover { border-color: #60a5fa; color: #fff; }
+.dag-node { cursor: pointer; }
+.dag-node:hover rect { stroke: #93c5fd; }
+
+@keyframes dashFlow { to { stroke-dashoffset: -28; } }
+@keyframes sonarPulse {
+  0% { filter: drop-shadow(0 0 4px rgba(251,191,36,0.5)); }
+  50% { filter: drop-shadow(0 0 16px rgba(251,191,36,0.95)); }
+  100% { filter: drop-shadow(0 0 4px rgba(251,191,36,0.5)); }
+}
+@keyframes activeGlow {
+  0% { filter: drop-shadow(0 0 5px rgba(59,130,246,0.45)); }
+  50% { filter: drop-shadow(0 0 15px rgba(96,165,250,0.95)); }
+  100% { filter: drop-shadow(0 0 5px rgba(59,130,246,0.45)); }
+}
+@keyframes cardSpotlight {
+  0% { box-shadow: 0 0 0 5px rgba(59,130,246,0.45); transform: translateY(-2px); }
+  100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); transform: translateY(0); }
+}
+
+.dag-node.active rect { animation: activeGlow 1.3s ease-in-out infinite; }
+.dag-node.paused rect { animation: sonarPulse 1.5s ease-in-out infinite; }
+.card-spotlight { animation: cardSpotlight 1.2s ease-out; }
+
+.dag-edge { transition: stroke 0.25s, opacity 0.25s; }
+.dag-edge.edge-flow { stroke: #38bdf8; stroke-width: 2.6; stroke-dasharray: 8 6; animation: dashFlow 0.7s linear infinite; }
+.dag-edge.edge-done { stroke: #4ade80; stroke-width: 2.3; stroke-dasharray: none; }
+.dag-edge.edge-skipped { stroke: #334155; opacity: 0.3; stroke-dasharray: 4 4; }
+.dag-packet { fill: #7dd3fc; filter: drop-shadow(0 0 5px #38bdf8); pointer-events: none; }
+
+/* Parallel Gantt Waterfall */
+.gantt-panel { background: #0f172a; color: #e2e8f0; border: 1px solid #1e293b; border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; }
+.gantt-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.gantt-speedup { background: rgba(34,197,94,0.16); color: #4ade80; border: 1px solid rgba(74,222,128,0.35); padding: 3px 10px; border-radius: 99px; font-weight: 700; font-size: 11.5px; }
+.gantt-row { display: grid; grid-template-columns: 190px 1fr 78px; gap: 10px; align-items: center; margin-bottom: 6px; font-size: 11.5px; }
+.gantt-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cbd5e1; font-weight: 600; cursor: pointer; }
+.gantt-label:hover { color: #60a5fa; }
+.gantt-track { position: relative; height: 18px; background: #1e293b; border-radius: 6px; overflow: hidden; }
+.gantt-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; min-width: 6px; transition: width 0.15s linear; }
+.gantt-bar.llm { background: linear-gradient(90deg, #6366f1, #8b5cf6); }
+.gantt-bar.det { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+.gantt-bar.hitl { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.gantt-bar.running { opacity: 0.85; box-shadow: 0 0 8px rgba(96,165,250,0.65); }
+.gantt-ms { text-align: right; font-family: ui-monospace, monospace; color: #94a3b8; font-size: 11px; }

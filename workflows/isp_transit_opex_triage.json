@@ -1,0 +1,41 @@
+{
+  "id": "isp_transit_opex_triage",
+  "name": "Executive Transit vs. PNI Peering ROI Triage",
+  "description": "Ultra-low-cost 2-agent pipeline using flash-lite for rapid IP transit savings & PNI readiness checks.",
+  "mode": "custom_studio",
+  "is_builtin": true,
+  "default_prompt": "Peering ROI check: shifting 180 Gbps from CKT-ASH-TRANSIT-200G to CKT-ASH-EQIX-400G-PNI on PE-ASH-02.",
+  "nodes": [
+    {
+      "id": "peering_opex_screener",
+      "type": "agent",
+      "model": "gemini-3.5-flash-lite",
+      "instruction": "Call `lookup_network_topology` and output annual transit OpEx savings, capacity headroom, and latency delta.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "peering_screen"
+    },
+    {
+      "id": "exec_peering_advisor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `check_bgp_and_sla_compliance` and issue a 4-line VP Network Engineering peering readiness brief.",
+      "tools": [
+        "check_bgp_and_sla_compliance"
+      ],
+      "output_key": "peering_brief"
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "peering_opex_screener"
+    },
+    {
+      "source": "peering_opex_screener",
+      "target": "exec_peering_advisor"
+    }
+  ],
+  "updated_at": "2026-12-22 15:05 UTC"
+}

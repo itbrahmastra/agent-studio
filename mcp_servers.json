@@ -1,0 +1,19 @@
+[
+  {
+    "id": "isp_srlg_finops_mcp",
+    "name": "ISP SRLG, 95th-Pct FinOps & PeeringDB (External MCP)",
+    "transport": "stdio",
+    "command": "/Users/neeraj/anaconda3/envs/gemini_cli/bin/python",
+    "args": [
+      "external_net_mcp.py"
+    ],
+    "url": "",
+    "headers": {},
+    "allowed_tools": [
+      "check_srlg_conduit_diversity",
+      "forecast_95th_transit_overage",
+      "lookup_peeringdb_asn"
+    ],
+    "enabled": true
+  }
+]

@@ -1,0 +1,74 @@
+{
+  "id": "fast_circuit_opex_triage",
+  "name": "Executive Circuit OpEx & Headroom Triage",
+  "description": "Low-cost 2-agent pipeline using flash-lite for rapid WAN OpEx savings & SLA pre-checks.",
+  "mode": "custom_studio",
+  "is_builtin": true,
+  "default_prompt": "Executive WAN review: upgrading CKT-DAL-100G-LAG to CKT-DAL-400G-EVPN on SW-DAL-LEAF04.",
+  "nodes": [
+    {
+      "id": "opex_capacity_screener",
+      "type": "agent",
+      "model": "gemini-3.5-flash-lite",
+      "instruction": "Call `lookup_network_topology` and list OpEx, capacity, and latency deltas.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "opex_screen",
+      "_unlinked": false
+    },
+    {
+      "id": "design_readiness_advisor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `check_bgp_and_sla_compliance` and issue a 4-line executive readiness brief.",
+      "tools": [
+        "check_bgp_and_sla_compliance"
+      ],
+      "output_key": "readiness_brief",
+      "_unlinked": false
+    },
+    {
+      "id": "node_3",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Analyze ISP telemetry.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "node_3_out",
+      "_unlinked": false
+    },
+    {
+      "id": "node_4",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Analyze ISP telemetry.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "node_4_out",
+      "_unlinked": false
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "opex_capacity_screener"
+    },
+    {
+      "source": "opex_capacity_screener",
+      "target": "design_readiness_advisor"
+    },
+    {
+      "source": "design_readiness_advisor",
+      "target": "node_3"
+    },
+    {
+      "source": "node_3",
+      "target": "node_4"
+    }
+  ],
+  "updated_at": "2026-12-21 14:49 UTC",
+  "workflow_name": "fast_circuit_opex_triage"
+}

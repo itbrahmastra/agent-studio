@@ -1,0 +1,55 @@
+{
+  "id": "noc_bgp_incident_triage",
+  "name": "NOC BGP Flap & Incident Triage Runbook",
+  "description": "3-stage NOC incident workflow assessing blast radius, RPKI/SLA posture, and carrier failover options.",
+  "mode": "custom_studio",
+  "is_builtin": true,
+  "default_prompt": "NOC Alert: Packet loss & BGP flap on CKT-SFO-ISP-DIRECT replacing CKT-SFO-MPLS-PRI at FW-EDGE-SFO-01.",
+  "nodes": [
+    {
+      "id": "noc_blast_inspector",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `lookup_network_topology` on both circuits and summarize affected PoPs, BGP peers, and outage exposure.",
+      "tools": [
+        "lookup_network_topology"
+      ],
+      "output_key": "noc_blast"
+    },
+    {
+      "id": "bgp_sla_auditor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "instruction": "Call `check_bgp_and_sla_compliance` on both circuits. Flag any RPKI, Zero-Trust, or SLA violations.",
+      "tools": [
+        "check_bgp_and_sla_compliance"
+      ],
+      "output_key": "noc_sla"
+    },
+    {
+      "id": "failover_commander",
+      "type": "agent",
+      "model": "gemini-4-hydrogen",
+      "instruction": "Call `check_alternate_paths_and_circuits` on the degraded circuit and issue immediate NOC failover steps.",
+      "tools": [
+        "check_alternate_paths_and_circuits"
+      ],
+      "output_key": "noc_failover"
+    }
+  ],
+  "edges": [
+    {
+      "source": "START",
+      "target": "noc_blast_inspector"
+    },
+    {
+      "source": "noc_blast_inspector",
+      "target": "bgp_sla_auditor"
+    },
+    {
+      "source": "bgp_sla_auditor",
+      "target": "failover_commander"
+    }
+  ],
+  "updated_at": "2026-12-21 14:01 UTC"
+}
