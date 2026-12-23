@@ -25,6 +25,7 @@ load_dotenv("agent_studio/.env", override=True)
 from agent_studio.workflow_generator import generate_workflow_from_prompt
 from agent_studio.sandbox_and_mcp import (  # noqa: E402
     discover_mcp_tools,
+    execute_mcp_tool,
     load_mcp_servers,
     save_mcp_servers,
 )
@@ -120,6 +121,7 @@ def list_all_workflows() -> list[dict[str, Any]]:
                 "node_count": 8 if wf.get("mode") == "enterprise_dag" else len(wf.get("nodes", [])),
                 "edge_count": 12 if wf.get("mode") == "enterprise_dag" else len(wf.get("edges", [])),
                 "models": sorted({n.get("model", DEFAULT_MODEL) for n in wf.get("nodes", []) if n.get("model")}),
+                "node_types": sorted({n.get("type", "agent") for n in wf.get("nodes", [])}),
                 "default_prompt": wf.get("default_prompt") or DEMO_SCENARIOS[0]["prompt"],
                 "updated_at": wf.get("updated_at", "--"),
             })
@@ -155,13 +157,12 @@ def save_workflow(wf_id: str, config: dict[str, Any]) -> dict[str, Any]:
 def init_audit_db() -> None:
     with sqlite3.connect(AUDIT_DB_PATH) as conn:
         conn.execute(
-            """CREATE TABLE IF NOT EXISTS net_audit_log (
+            """CREATE TABLE IF NOT EXISTS studio_audit_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT UNIQUE,
-                workflow_id TEXT, workflow_name TEXT, change_id TEXT,
-                baseline_circuit TEXT, proposed_circuit TEXT, final_circuit TEXT,
+                workflow_id TEXT, workflow_name TEXT, run_id TEXT,
+                trigger_prompt TEXT, metadata_json TEXT,
                 disposition TEXT, approved_by TEXT, rationale TEXT,
-                annual_savings_usd REAL, headroom_margin_pct REAL,
-                total_tokens INTEGER, estimated_cost_usd REAL, status TEXT, created_at TEXT
+                total_tokens INTEGER, estimated_cost_usd REAL, duration_ms INTEGER, status TEXT, created_at TEXT
             )"""
         )
         conn.commit()
@@ -170,24 +171,22 @@ def init_audit_db() -> None:
 def upsert_audit_record(record: dict[str, Any]) -> None:
     with sqlite3.connect(AUDIT_DB_PATH) as conn:
         conn.execute(
-            """INSERT INTO net_audit_log (
-                session_id, workflow_id, workflow_name, change_id, baseline_circuit, proposed_circuit, final_circuit,
-                disposition, approved_by, rationale, annual_savings_usd,
-                headroom_margin_pct, total_tokens, estimated_cost_usd, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO studio_audit_log (
+                session_id, workflow_id, workflow_name, run_id, trigger_prompt, metadata_json,
+                disposition, approved_by, rationale,
+                total_tokens, estimated_cost_usd, duration_ms, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id) DO UPDATE SET
-                final_circuit=excluded.final_circuit, disposition=excluded.disposition,
-                approved_by=excluded.approved_by, rationale=excluded.rationale,
-                annual_savings_usd=excluded.annual_savings_usd, headroom_margin_pct=excluded.headroom_margin_pct,
+                disposition=excluded.disposition, approved_by=excluded.approved_by, rationale=excluded.rationale,
+                metadata_json=excluded.metadata_json,
                 total_tokens=excluded.total_tokens, estimated_cost_usd=excluded.estimated_cost_usd,
-                status=excluded.status""",
+                duration_ms=excluded.duration_ms, status=excluded.status""",
             (
                 record.get("session_id"), record.get("workflow_id"), record.get("workflow_name"),
-                record.get("change_id"), record.get("baseline_circuit"), record.get("proposed_circuit"),
-                record.get("final_circuit"), record.get("disposition"), record.get("approved_by"),
-                record.get("rationale"), record.get("annual_savings_usd", 0.0),
-                record.get("headroom_margin_pct", 0.0), record.get("total_tokens", 0),
-                record.get("estimated_cost_usd", 0.0), record.get("status", "PAUSED"), record.get("created_at"),
+                record.get("run_id"), record.get("trigger_prompt"), record.get("metadata_json"),
+                record.get("disposition"), record.get("approved_by"), record.get("rationale"),
+                record.get("total_tokens", 0), record.get("estimated_cost_usd", 0.0), record.get("duration_ms", 0),
+                record.get("status", "PAUSED"), record.get("created_at"),
             ),
         )
         conn.commit()
@@ -408,13 +407,25 @@ async def api_discover_mcp(mcp_id: str):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.post("/api/mcp/{mcp_id}/execute/{tool_name}")
+async def api_execute_mcp_tool(mcp_id: str, tool_name: str, payload: dict):
+    srv = next((s for s in load_mcp_servers() if s["id"] == mcp_id), None)
+    if not srv:
+        raise HTTPException(status_code=404, detail="MCP server not found")
+    try:
+        res = await execute_mcp_tool(srv, tool_name, payload)
+        return {"result": str(res) if not isinstance(res, dict) else res}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/pending")
 async def get_pending_approvals():
     with sqlite3.connect(AUDIT_DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
-            "SELECT session_id, workflow_id, workflow_name, change_id, baseline_circuit, proposed_circuit, final_circuit, annual_savings_usd, headroom_margin_pct, created_at "
-            "FROM net_audit_log WHERE status = 'PAUSED_HITL' ORDER BY id DESC LIMIT 20"
+            "SELECT session_id, workflow_id, workflow_name, run_id, trigger_prompt, created_at "
+            "FROM studio_audit_log WHERE status = 'PAUSED_HITL' ORDER BY id DESC LIMIT 20"
         ).fetchall()
     return {"count": len(rows), "pending": [dict(r) for r in rows]}
 
@@ -423,7 +434,7 @@ async def get_pending_approvals():
 async def get_session_snapshot(session_id: str):
     with sqlite3.connect(AUDIT_DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
-        row = conn.execute("SELECT * FROM net_audit_log WHERE session_id = ?", (session_id,)).fetchone()
+        row = conn.execute("SELECT * FROM studio_audit_log WHERE session_id = ?", (session_id,)).fetchone()
     audit_rec = dict(row) if row else None
     sess = await session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id)
     if not sess and not audit_rec:
@@ -508,7 +519,7 @@ async def api_download_output(filename: str):
 async def get_audit_log():
     with sqlite3.connect(AUDIT_DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
-        rows = conn.execute("SELECT * FROM net_audit_log ORDER BY id DESC LIMIT 50").fetchall()
+        rows = conn.execute("SELECT * FROM studio_audit_log ORDER BY id DESC LIMIT 50").fetchall()
     return {"records": [dict(r) for r in rows]}
 
 
@@ -592,21 +603,21 @@ async def _stream_runner(runner: Runner, config: dict, session_id: str, message:
         rem = st.get("remediation_parsed", {})
 
         yield _sse({"type": "state_snapshot", "state": {"metrics": metrics, "gatekeeper": gate, "remediation": rem, "certificate": cert, "policy_checks": st.get("policy_checks", [])}})
+        metadata_json = json.dumps({"metrics": metrics, "gatekeeper": gate, "remediation": rem, "certificate": cert})
+        run_duration_ms = int((time.perf_counter() - node_start_ts.get(executed_nodes[0], time.perf_counter())) * 1000) if executed_nodes else 0
         upsert_audit_record({
             "session_id": session_id,
             "workflow_id": config.get("id"),
             "workflow_name": config.get("name"),
-            "change_id": metrics.get("change_id") or config.get("id", "NET-RUN"),
-            "baseline_circuit": metrics.get("current_circuit", "--"),
-            "proposed_circuit": metrics.get("proposed_circuit", "--"),
-            "final_circuit": cert.get("final_selected_circuit") or rem.get("recommended_circuit") or metrics.get("proposed_circuit", "--"),
+            "run_id": cert.get("certificate_id") or config.get("id", "WF-RUN"),
+            "trigger_prompt": message.parts[0].text if message.parts else "",
+            "metadata_json": metadata_json,
             "disposition": cert.get("disposition") or ("AWAITING APPROVAL" if paused_interrupt else gate.get("route", "COMPLETED")),
             "approved_by": cert.get("approved_by", "Pending" if paused_interrupt else "Automated"),
             "rationale": cert.get("rationale", ""),
-            "annual_savings_usd": metrics.get("annual_savings_usd", 0.0),
-            "headroom_margin_pct": metrics.get("headroom_margin_pct", 0.0),
             "total_tokens": total_tokens,
             "estimated_cost_usd": total_cost,
+            "duration_ms": run_duration_ms,
             "status": "PAUSED_HITL" if paused_interrupt else "COMPLETED",
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
         })
@@ -645,34 +656,56 @@ async def resume_change(req: ResumeRequest):
     return StreamingResponse(_stream_runner(runner, config, req.session_id, msg), media_type="text/event-stream")
 
 
+class EvalAssertion(BaseModel):
+    state_key: str
+    expected_value: str
+    match_type: str = "exact"
+
+class EvalTestCase(BaseModel):
+    id: str
+    prompt: str
+    assertions: list[EvalAssertion]
+
+class RunEvalRequest(BaseModel):
+    workflow_id: str
+    test_cases: list[EvalTestCase]
+
 @app.post("/api/eval")
-async def run_reliability_eval():
-    runner = get_cached_runner(load_workflow(DEFAULT_WF_ID))
-    expectations = {
-        "CHG-2026-401": {"expected_route": "NEEDS_ALTERNATIVE", "must_have_alt": "CKT-IAD-ORD-800G-ZR"},
-        "CHG-2026-512": {"expected_route": "READY_FOR_SIGNOFF", "must_have_alt": None},
-        "CHG-2026-609": {"expected_route": "NEEDS_ALTERNATIVE", "must_have_alt": "CKT-SJC-ARBOR-200G-PNI"},
-    }
+async def run_reliability_eval(req: RunEvalRequest):
+    wf_config = load_workflow(req.workflow_id)
+    runner = get_cached_runner(wf_config)
     results = []
-    for sc in DEMO_SCENARIOS:
-        sid = f"eval-{sc['id']}-{uuid.uuid4().hex[:6]}"
+    for tc in req.test_cases:
+        sid = f"eval-{tc.id}-{uuid.uuid4().hex[:6]}"
         await session_service.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=sid)
         t0 = time.perf_counter()
-        async for _ in runner.run_async(user_id=USER_ID, session_id=sid, new_message=types.Content(role="user", parts=[types.Part(text=sc["prompt"])])):
-            pass
-        st = dict((await session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=sid)).state or {})
-        gate, metrics, rem = st.get("gatekeeper_summary", {}), st.get("deterministic_metrics", {}), st.get("remediation_parsed", {})
-        exp = expectations[sc["id"]]
-        actual_route = gate.get("route")
-        actual_alt = rem.get("recommended_circuit") or (metrics.get("best_deterministic_alternative") or {}).get("circuit_id")
-        results.append({
-            "change_id": sc["id"],
-            "title": sc["title"],
-            "passed": (actual_route == exp["expected_route"]) and (exp["must_have_alt"] is None or actual_alt == exp["must_have_alt"]),
-            "expected_route": exp["expected_route"],
-            "actual_route": actual_route,
-            "expected_alternative": exp["must_have_alt"],
-            "actual_alternative": actual_alt,
-            "latency_ms": int((time.perf_counter() - t0) * 1000),
-        })
-    return {"total": len(results), "passed": sum(1 for r in results if r["passed"]), "results": results}
+        try:
+            async for _ in runner.run_async(user_id=USER_ID, session_id=sid, new_message=types.Content(role="user", parts=[types.Part(text=tc.prompt)])):
+                pass
+            st = dict((await session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=sid)).state or {})
+            tc_res = {"scenario": tc.id, "prompt": tc.prompt, "assertions": [], "error": None, "latency_ms": int((time.perf_counter() - t0) * 1000)}
+            all_pass = True
+            for a in tc.assertions:
+                val = st
+                for k in a.state_key.split("."):
+                    if isinstance(val, dict):
+                        val = val.get(k, "")
+                    else:
+                        val = ""
+                actual = str(val)
+                if a.match_type == "exact":
+                    ok = actual == a.expected_value
+                elif a.match_type == "contains":
+                    ok = a.expected_value in actual
+                elif a.match_type == "regex":
+                    ok = bool(re.search(a.expected_value, actual))
+                else:
+                    ok = False
+                tc_res["assertions"].append({"key": a.state_key, "expected": a.expected_value, "actual": actual, "passed": ok})
+                if not ok:
+                    all_pass = False
+            tc_res["passed"] = all_pass
+            results.append(tc_res)
+        except Exception as exc:
+            results.append({"scenario": tc.id, "prompt": tc.prompt, "passed": False, "error": str(exc), "latency_ms": int((time.perf_counter() - t0) * 1000)})
+    return {"total": len(results), "passed": sum(1 for r in results if r.get("passed")), "results": results}

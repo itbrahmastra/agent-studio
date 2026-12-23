@@ -8,7 +8,7 @@ from google.adk.events import RequestInput
 from google.adk.tools.tool_context import ToolContext
 from google.adk.workflow import JoinNode, START, node
 
-from .sandbox_and_mcp import build_node_mcp_toolsets, run_python_sandbox
+from .sandbox_and_mcp import build_node_mcp_toolsets, run_python_sandbox, _execute_isolated_python
 from .catalog import (  # noqa: F401
     AVAILABLE_MODELS, DEFAULT_MODEL, DEMO_SCENARIOS, MOCK_NET_COMPLIANCE_DB,
     MOCK_REMEDIATION_DB, MOCK_TOPOLOGY_DB, MODEL_PRICING_PER_1M, STARTER_WORKFLOWS,
@@ -19,12 +19,9 @@ from .catalog import (  # noqa: F401
 TOOL_REGISTRY["run_python_sandbox"] = run_python_sandbox
 DEFAULT_WORKFLOW_CONFIG = STARTER_WORKFLOWS[0]
 
-def net_before_tool_guardrail(tool: Any, args: dict[str, Any], tool_context: ToolContext) -> dict | None:
-    cid = str(args.get("circuit_id", "")).strip()
-    if cid and not re.match(r"^[A-Za-z0-9\-_]{3,40}$", cid):
-        return {"status": "policy_blocked", "reason": f"Invalid circuit/device identifier: '{cid}'"}
-    if tool.name.startswith("commit_") and not tool_context.state.get("cab_human_approved"):
-        return {"status": "policy_blocked", "reason": "MOP commit blocked: missing CAB Engineering sign-off."}
+def general_before_tool_guardrail(tool: Any, args: dict[str, Any], tool_context: ToolContext) -> dict | None:
+    if tool.name.startswith("commit_") and not tool_context.state.get("human_approved"):
+        return {"status": "policy_blocked", "reason": "Commit blocked: missing human approval."}
     checks = list(tool_context.state.get("policy_checks", []))
     checks.append({"tool": tool.name, "args": args, "verdict": "ALLOWED", "timestamp": datetime.now(timezone.utc).isoformat()})
     tool_context.state["policy_checks"] = checks
@@ -205,7 +202,7 @@ def build_enterprise_dag(config: dict | None = None) -> Workflow:
     def _cfg(aid: str, fb_model: str, fb_inst: str, fb_tools: list):
         n = overrides.get(aid, {})
         tools = [TOOL_REGISTRY[t] for t in n.get("tools", []) if t in TOOL_REGISTRY] + build_node_mcp_toolsets(n.get("mcp_servers")) or fb_tools
-        return {"name": aid, "model": (n.get("model") or models.get(aid) or fb_model).strip(), "description": n.get("description", ""), "instruction": n.get("instruction") or fb_inst, "tools": tools + build_node_mcp_toolsets(n.get("mcp_servers")), "before_tool_callback": net_before_tool_guardrail}
+        return {"name": aid, "model": (n.get("model") or models.get(aid) or fb_model).strip(), "description": n.get("description", ""), "instruction": n.get("instruction") or fb_inst, "tools": tools + build_node_mcp_toolsets(n.get("mcp_servers")), "before_tool_callback": general_before_tool_guardrail}
 
     topo_agent = Agent(**_cfg("topology_blast_analyst", DEFAULT_MODEL, DEFAULT_WORKFLOW_CONFIG["nodes"][0]["instruction"], [lookup_network_topology]), output_schema=TopologyBlastReport, output_key="topology_blast_report")
     comp_agent = Agent(**_cfg("network_compliance_auditor", DEFAULT_MODEL, DEFAULT_WORKFLOW_CONFIG["nodes"][1]["instruction"], [check_bgp_and_sla_compliance]), output_schema=NetworkComplianceAudit, output_key="compliance_brief")
@@ -236,16 +233,43 @@ def compile_workflow(config: dict) -> Workflow:
         if ntype == "join":
             node_map[nid] = JoinNode(name=nid)
         elif ntype == "hitl":
-            msg = n.get("instruction") or f"CAB sign-off required at {nid}"
+            msg = n.get("instruction") or f"Human approval required at {nid}"
             def _mk(node_id: str, prompt_msg: str):
                 @node(name=node_id)
                 def _hitl(node_input: Any, ctx: Context):
                     return RequestInput(interrupt_id=f"{node_id}_signoff", message=json.dumps({"node_id": node_id, "summary": str(node_input)[:600], "prompt": prompt_msg}), response_schema=str)
                 return _hitl
             node_map[nid] = _mk(nid, msg)
+        elif ntype == "transform":
+            script = n.get("instruction") or "print('ok')"
+            def _mk_transform(node_id: str, py_script: str):
+                @node(name=node_id)
+                def _tf(node_input: Any, ctx: Context) -> Event:
+                    inp_str = str(node_input or "")
+                    ctx_json = json.dumps({"node_input": inp_str, "state": {k: str(v) for k, v in dict(ctx.state or {}).items()}})
+                    py_code = f"import json\n_ctx = json.loads({repr(ctx_json)})\nnode_input = _ctx['node_input']\nstate = _ctx['state']\n" + py_script
+                    res = _execute_isolated_python(py_code)
+                    out_text = (res.get("stdout") or res.get("reason") or "TRANSFORM_COMPLETE").strip()
+                    return Event(output=out_text, state={f"{node_id}_result": out_text})
+                return _tf
+            node_map[nid] = _mk_transform(nid, script)
+        elif ntype == "router":
+            script = n.get("instruction") or "print('__DEFAULT__')"
+            def _mk_router(node_id: str, py_script: str):
+                @node(name=node_id)
+                def _rt(node_input: Any, ctx: Context) -> Event:
+                    inp_str = str(node_input or "")
+                    ctx_json = json.dumps({"node_input": inp_str, "state": {k: str(v) for k, v in dict(ctx.state or {}).items()}})
+                    py_code = f"import json\n_ctx = json.loads({repr(ctx_json)})\nnode_input = _ctx['node_input']\nstate = _ctx['state']\n" + py_script
+                    res = _execute_isolated_python(py_code)
+                    stdout = (res.get("stdout") or "").strip()
+                    route_out = stdout.split("\n")[-1].strip() if stdout else "__DEFAULT__"
+                    return Event(output=f"Branching route: {route_out}", route=route_out)
+                return _rt
+            node_map[nid] = _mk_router(nid, script)
         else:
             tools = [TOOL_REGISTRY[t] for t in n.get("tools", []) if t in TOOL_REGISTRY] + build_node_mcp_toolsets(n.get("mcp_servers"))
-            kw = {"name": nid, "model": (n.get("model") or DEFAULT_MODEL).strip(), "description": n.get("description", ""), "instruction": (n.get("instruction") or "Analyze ISP network state.").strip(), "tools": tools + build_node_mcp_toolsets(n.get("mcp_servers")), "before_tool_callback": net_before_tool_guardrail}
+            kw = {"name": nid, "model": (n.get("model") or DEFAULT_MODEL).strip(), "description": n.get("description", ""), "instruction": (n.get("instruction") or "Analyze the provided input and follow instructions.").strip(), "tools": tools + build_node_mcp_toolsets(n.get("mcp_servers")), "before_tool_callback": general_before_tool_guardrail}
             if n.get("output_key"):
                 kw["output_key"] = sanitize_identifier(n["output_key"])
             node_map[nid] = Agent(**kw)
@@ -253,16 +277,38 @@ def compile_workflow(config: dict) -> Workflow:
     for e in edges_cfg:
         src = "START" if e.get("source") == "START" else sanitize_identifier(e.get("source", ""))
         tgt = sanitize_identifier(e.get("target", ""))
+        when = str(e.get("when", "")).strip()
         if src == "START":
             has_start = True
         if src not in node_map or tgt not in node_map or tgt == "START" or src == tgt:
             raise ValueError(f"Invalid edge: {src} -> {tgt}")
-        grouped.setdefault(src, [])
-        if tgt not in grouped[src]:
-            grouped[src].append(tgt)
+        if src not in grouped:
+            grouped[src] = {}
+        if when:
+            grouped[src][when] = tgt
+        else:
+            if "__default__" not in grouped[src]:
+                grouped[src]["__default__"] = []
+            if tgt not in grouped[src]["__default__"]:
+                grouped[src]["__default__"].append(tgt)
     if not has_start:
         raise ValueError("At least one edge must start from 'START'.")
-    compiled_edges = [(node_map[s], node_map[ts[0]]) if len(ts) == 1 else (node_map[s], tuple(node_map[t] for t in ts)) for s, ts in grouped.items()]
+    
+    compiled_edges = []
+    for s, tgts in grouped.items():
+        if len(tgts) == 1 and "__default__" in tgts:
+            default_list = tgts["__default__"]
+            compiled_edges.append((node_map[s], node_map[default_list[0]] if len(default_list) == 1 else tuple(node_map[t] for t in default_list)))
+        else:
+            route_dict = {}
+            for k, v in tgts.items():
+                if k == "__default__":
+                    route_dict["__DEFAULT__"] = node_map[v[0]] if len(v) == 1 else tuple(node_map[t] for t in v)
+                else:
+                    route_dict[k] = node_map[v]
+            if "__DEFAULT__" not in route_dict and route_dict:
+                route_dict["__DEFAULT__"] = next(iter(route_dict.values()))
+            compiled_edges.append((node_map[s], route_dict))
     return Workflow(name=sanitize_identifier(config.get("id") or config.get("workflow_name", "custom_isp_workflow")), edges=compiled_edges)
 
 root_agent = compile_workflow(DEFAULT_WORKFLOW_CONFIG)

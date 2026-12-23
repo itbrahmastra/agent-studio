@@ -75,6 +75,8 @@ MOCK_REMEDIATION_DB = {
 }
 
 DEMO_SCENARIOS = [
+    {"id": "PR-SEC-412", "title": "PR #412: SQL Injection (Conditional Router -> Remediation)", "badge": "Security Router", "prompt": "Review PR #412: FastAPI endpoint with raw SQL execution: cursor.execute(f'SELECT * FROM users WHERE id = {user_id}')"},
+    {"id": "PR-SEC-415", "title": "PR #415: Clean Sanitized Model (Conditional Router -> Fast-Track)", "badge": "Clean Fast-Track", "prompt": "Review PR #415: Clean, sanitized Pydantic model refactor with parameterized queries and 100% test coverage."},
     {"id": "CHG-2026-401", "title": "400G Core Drain -> Oversubscription Recovery", "badge": "Backbone Congestion", "prompt": "Analyze CHG-2026-401: Drain 400G DWDM backbone span CKT-IAD-ORD-400G-PRI on P-CORE-IAD-01 and shift 310 Gbps peering/transit traffic onto CKT-IAD-ORD-100G-LAG."},
     {"id": "CHG-2026-512", "title": "Tier-1 Transit -> 400G Direct PNI Fast-Track", "badge": "Clean Peering ROI", "prompt": "Analyze CHG-2026-512: Migrate 180 Gbps eyeball traffic on PE-ASH-02 from metered Tier-1 transit CKT-ASH-TRANSIT-200G to 400G Direct PNI CKT-ASH-EQIX-400G-PNI."},
     {"id": "CHG-2026-609", "title": "BNG Edge Cutover -> RPKI & DDoS Hold", "badge": "MANRS / Scrubbing Hold", "prompt": "Analyze CHG-2026-609: Shift FTTH/B2B edge traffic on BNG-SJC-04 from scrubbed core CKT-SJC-SCRUB-100G onto CKT-SJC-UNFILTERED-100G to cut transit spend."},
@@ -309,7 +311,66 @@ NEWTON_WORKFLOW = {
   ]
 }
 
+CODE_REVIEW_ROUTER_WORKFLOW = {
+  "id": "code_review_security_gate",
+  "name": "Autonomous Code Review & Security Gate (Conditional Router)",
+  "description": "Demonstrates conditional routing: LLM code analyzer routes dynamically to either Fast-Track Deploy or Remediation + Human-in-the-Loop Sign-off.",
+  "mode": "custom_studio",
+  "is_builtin": True,
+  "default_prompt": "Review PR #412: FastAPI endpoint with raw SQL execution: cursor.execute(f'SELECT * FROM users WHERE id = {user_id}')",
+  "nodes": [
+    {
+      "id": "code_security_auditor",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "Analyzes code for SQL injection, AST vulnerabilities, and quality flaws.",
+      "instruction": "Analyze the submitted code pull request for syntax, performance, and security vulnerabilities (specifically SQL injection, command execution, and unsanitized inputs). At the end of your analysis, issue an explicit VERDICT line: 'VERDICT: VULNERABILITY_FOUND' or 'VERDICT: CLEAN'.",
+      "tools": [],
+      "output_key": "audit_findings"
+    },
+    {
+      "id": "policy_router",
+      "type": "router",
+      "description": "Evaluates audit findings and branches conditionally.",
+      "instruction": "# Inspects upstream output and prints the route\nfindings = str(node_input).upper()\nif 'VULNERABILITY' in findings or 'FAIL' in findings or 'CRITICAL' in findings:\n    print('REMEDIATE')\nelse:\n    print('APPROVE')"
+    },
+    {
+      "id": "patch_remediation_architect",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "Generates hardened, parameterized refactoring patch.",
+      "instruction": "Based on the security audit findings:\n{audit_findings?}\n\nProduce a complete, secure refactored code patch. Use parameterized queries, input validation, and proper error handling.",
+      "tools": [],
+      "output_key": "remediation_patch"
+    },
+    {
+      "id": "qa_human_signoff",
+      "type": "hitl",
+      "description": "Human-in-the-loop review of the security remediation patch.",
+      "instruction": "Human review required: Inspect and approve the security remediation patch before deploying."
+    },
+    {
+      "id": "deployment_synthesizer",
+      "type": "agent",
+      "model": "gemini-3.8-flash",
+      "description": "Generates deployment changelog and release plan.",
+      "instruction": "Summarize the final code review status and deployment verification plan. State clearly whether the change passed automatically or underwent remediation.",
+      "tools": [],
+      "output_key": "deployment_summary"
+    }
+  ],
+  "edges": [
+    {"source": "START", "target": "code_security_auditor"},
+    {"source": "code_security_auditor", "target": "policy_router"},
+    {"source": "policy_router", "target": "patch_remediation_architect", "when": "REMEDIATE"},
+    {"source": "policy_router", "target": "deployment_synthesizer", "when": "APPROVE"},
+    {"source": "patch_remediation_architect", "target": "qa_human_signoff"},
+    {"source": "qa_human_signoff", "target": "deployment_synthesizer"}
+  ]
+}
+
 STARTER_WORKFLOWS = [
+    CODE_REVIEW_ROUTER_WORKFLOW,
     NEWTON_WORKFLOW,
     SANDBOX_MCP_WORKFLOW,
     {

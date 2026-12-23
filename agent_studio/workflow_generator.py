@@ -15,10 +15,10 @@ from .sandbox_and_mcp import load_mcp_servers
 
 class GenNodeSpec(BaseModel):
     id: str = Field(description="Short snake_case node identifier, e.g. bgp_auditor")
-    type: Literal["agent", "join", "hitl"] = "agent"
+    type: Literal["agent", "join", "hitl", "router", "transform"] = "agent"
     model: str = DEFAULT_MODEL
     description: str = ""
-    instruction: str = Field(description="Detailed instruction for agent, approval prompt for hitl, empty for join")
+    instruction: str = Field(description="Detailed instruction for agent, approval prompt for hitl, python script for transform/router, empty for join")
     tools: list[str] = Field(default_factory=list)
     mcp_servers: list[str] = Field(default_factory=list)
     output_key: str = ""
@@ -27,6 +27,7 @@ class GenNodeSpec(BaseModel):
 class GenEdgeSpec(BaseModel):
     source: str = Field(description="'START' or an existing node id")
     target: str = Field(description="An existing node id (never 'START')")
+    when: str = Field(default="", description="Optional route condition matching the output of a router node.")
 
 
 class GeneratedWorkflowSpec(BaseModel):
@@ -51,7 +52,7 @@ def _normalize_config(raw: dict[str, Any]) -> dict[str, Any]:
             nid = f"{nid}_{i+1}"
         seen_ids.add(nid)
         ntype = str(n.get("type") or "agent").lower()
-        if ntype not in ("agent", "join", "hitl"):
+        if ntype not in ("agent", "join", "hitl", "router", "transform"):
             ntype = "agent"
         model = str(n.get("model") or DEFAULT_MODEL).strip()
         if model not in AVAILABLE_MODELS:
@@ -86,9 +87,14 @@ def _normalize_config(raw: dict[str, Any]) -> dict[str, Any]:
     for e in raw.get("edges") or []:
         src = "START" if e.get("source") == "START" else sanitize_identifier(e.get("source", ""))
         tgt = sanitize_identifier(e.get("target", ""))
-        if (src == "START" or src in seen_ids) and tgt in seen_ids and src != tgt and (src, tgt) not in seen_edges:
-            seen_edges.add((src, tgt))
-            edges_out.append({"source": src, "target": tgt})
+        when = str(e.get("when", "")).strip()
+        edge_key = (src, tgt, when)
+        if (src == "START" or src in seen_ids) and tgt in seen_ids and src != tgt and edge_key not in seen_edges:
+            seen_edges.add(edge_key)
+            edge_dict = {"source": src, "target": tgt}
+            if when:
+                edge_dict["when"] = when
+            edges_out.append(edge_dict)
 
     if not any(e["source"] == "START" for e in edges_out):
         edges_out.insert(0, {"source": "START", "target": nodes_out[0]["id"]})
@@ -122,8 +128,9 @@ async def generate_workflow_from_prompt(user_prompt: str) -> dict[str, Any]:
         "Available External MCP Servers (attach IDs to node.mcp_servers only if relevant):\n"
         f"{mcps_desc}\n\n"
         "ADK 2.0 Graph Rules:\n"
-        "1. Node types: 'agent' (LLM), 'join' (JoinNode barrier to merge 2+ parallel branches), 'hitl' (human sign-off gate).\n"
-        "2. Every workflow MUST start with at least one edge from 'START'.\n"
+        "1. Node types: 'agent' (LLM), 'join' (JoinNode barrier to merge 2+ parallel branches), 'hitl' (human sign-off gate), 'router' (conditional branch based on script output), 'transform' (zero-token deterministic data shaping via python).\n"
+        "2. For 'router' nodes, output edge conditions using the 'when' field to map the exact script output to a target node.\n"
+        "3. Every workflow MUST start with at least one edge from 'START'.\n"
         "3. Parallel fan-out: create multiple edges with the same 'source' (e.g., START -> a, START -> b). "
         "Whenever 2+ parallel branches merge back together, route them into a 'join' node before the final summary node.\n"
         "4. Set a unique snake_case 'output_key' on every 'agent' node, and reference upstream outputs in downstream "

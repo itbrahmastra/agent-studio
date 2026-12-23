@@ -157,3 +157,18 @@ async def discover_mcp_tools(cfg: dict[str, Any]) -> list[dict[str, str]]:
             await toolset.close()
         except Exception:
             pass
+
+async def execute_mcp_tool(cfg: dict[str, Any], tool_name: str, args: dict[str, Any]) -> Any:
+    toolset = _make_toolset({**cfg, "allowed_tools": [tool_name]})
+    try:
+        tools = await asyncio.wait_for(toolset.get_tools(), timeout=15)
+        for t in tools:
+            if t.name == tool_name:
+                res = await asyncio.wait_for(t(args), timeout=30)
+                return res
+        raise ValueError(f"Tool {tool_name} not found in MCP server")
+    finally:
+        try:
+            await toolset.close()
+        except Exception:
+            pass
