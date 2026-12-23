@@ -540,6 +540,13 @@
     <link rel="stylesheet" href="/static/viz.css?v=9" />
     <link rel="stylesheet" href="/static/ux.css?v=9" />
     <link rel="stylesheet" href="/static/pro_ux.css?v=9" />
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+      if (window.mermaid)
+        mermaid.initialize({ startOnLoad: false, theme: "default" });
+    </script>
   </head>
   <body>
     <header class="navbar">
@@ -1023,6 +1030,59 @@
         </div>
         <div id="ganttPanel" class="gantt-panel hidden"></div>
 
+        <div
+          id="timeTravelContainer"
+          class="panel hidden"
+          style="
+            margin-bottom: 18px;
+            padding: 15px;
+            border-color: #8b5cf6;
+            background: linear-gradient(
+              135deg,
+              rgba(139, 92, 246, 0.05),
+              rgba(56, 189, 248, 0.05)
+            );
+          "
+        >
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: 10px;
+            "
+          >
+            <strong style="color: #6d28d9"
+              >⏱ Time-Travel State Inspector</strong
+            >
+            <span
+              id="timeTravelLabel"
+              style="font-size: 12px; font-weight: 700; color: var(--muted)"
+              >Live</span
+            >
+          </div>
+          <input
+            type="range"
+            id="timeTravelScrubber"
+            min="0"
+            max="100"
+            value="100"
+            style="width: 100%; cursor: pointer"
+            oninput="onTimeTravel(this.value)"
+          />
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              font-size: 10px;
+              color: var(--muted);
+              margin-top: 4px;
+            "
+          >
+            <span>Start</span><span>End</span>
+          </div>
+        </div>
+
         <div class="kpi-grid" id="kpiGrid">
           <div class="kpi">
             <div class="label">Run Duration (Wall Clock)</div>
@@ -1215,7 +1275,48 @@
             );
           "
         ></div>
-        <div class="pipeline" id="runPipeline"></div>
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 14px">
+          <div class="pipeline" id="runPipeline"></div>
+          <div
+            class="panel"
+            style="
+              display: flex;
+              flex-direction: column;
+              max-height: 800px;
+              overflow-y: auto;
+              padding: 12px;
+            "
+          >
+            <div
+              style="
+                font-size: 14px;
+                font-weight: 700;
+                margin-bottom: 12px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+              "
+            >
+              <span>🤖 God Mode Chat</span>
+              <button
+                class="btn btn-secondary"
+                style="padding: 4px 8px; font-size: 11px"
+                onclick="document.getElementById('chatFeed').innerHTML = ''"
+              >
+                Clear
+              </button>
+            </div>
+            <div
+              id="chatFeed"
+              style="
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                font-size: 12.5px;
+              "
+            ></div>
+          </div>
+        </div>
       </section>
 
       <section id="view-config" class="hidden">
@@ -1252,11 +1353,44 @@
               >
                 ← Library
               </button>
-              <button class="btn" onclick="addAgent('agent')" title="Add an autonomous reasoning LLM agent node">🤖 + Agent</button>
-              <button class="btn" style="background: #7c3aed; border-color: #6d28d9;" onclick="addAgent('router')" title="Add a conditional routing node">🔀 + Router</button>
-              <button class="btn" style="background: #059669; border-color: #047857;" onclick="addAgent('transform')" title="Add a zero-token data transformation script">⚡ + Transform</button>
-              <button class="btn" style="background: #d97706; border-color: #b45309;" onclick="addAgent('hitl')" title="Add a human sign-off gate">🛡 + Gate</button>
-              <button class="btn btn-secondary" onclick="addAgent('join')" title="Add a parallel barrier join node">⫰ + Join</button>
+              <button
+                class="btn"
+                onclick="addAgent('agent')"
+                title="Add an autonomous reasoning LLM agent node"
+              >
+                🤖 + Agent
+              </button>
+              <button
+                class="btn"
+                style="background: #7c3aed; border-color: #6d28d9"
+                onclick="addAgent('router')"
+                title="Add a conditional routing node"
+              >
+                🔀 + Router
+              </button>
+              <button
+                class="btn"
+                style="background: #059669; border-color: #047857"
+                onclick="addAgent('transform')"
+                title="Add a zero-token data transformation script"
+              >
+                ⚡ + Transform
+              </button>
+              <button
+                class="btn"
+                style="background: #d97706; border-color: #b45309"
+                onclick="addAgent('hitl')"
+                title="Add a human sign-off gate"
+              >
+                🛡 + Gate
+              </button>
+              <button
+                class="btn btn-secondary"
+                onclick="addAgent('join')"
+                title="Add a parallel barrier join node"
+              >
+                ⫰ + Join
+              </button>
               <button
                 class="btn-danger"
                 id="topDelNodeBtn"
@@ -1813,12 +1947,35 @@
           <div class="wf-actions">
             <button class="btn" style="padding:6px 12px;font-size:12px;" onclick="runWorkflowFromList('${w.id}')">▶ Run</button>
             <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="editWorkflowFromList('${w.id}')">✎ Edit</button>
-            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="exportWorkflowJson('${w.id}')">⬇ Export</button>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="exportWorkflowJson('${w.id}')">⬇ Export JSON</button>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="exportWorkflowCode('${w.id}')">💻 Export Code</button>
             <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="cloneWorkflow('${w.id}')">⧉ Clone</button>
             <button class="btn-danger" onclick="deleteWorkflow('${w.id}')">Delete</button>
           </div>`;
           grid.appendChild(card);
         });
+      }
+
+      async function exportWorkflowCode(wfId) {
+        try {
+          const res = await fetch(`/api/workflows/${wfId}/export`);
+          if (!res.ok) throw new Error("Failed to export workflow code");
+          const data = await res.json();
+          const blob = new Blob([data.code], {
+            type: "text/x-python",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${wfId}_exported.py`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          window.AegisUX?.toast?.(`Exported "${wfId}" to Python script`, "ok");
+        } catch (err) {
+          window.showError(`Export failed: ${err.message}`);
+        }
       }
 
       async function exportWorkflowJson(wfId) {
@@ -1959,6 +2116,7 @@
         }
       }
 
+      let dragCtx = null;
       function drawDynamicGraph(svgId, wf, idPrefix = "cdag-") {
         const svg = document.getElementById(svgId);
         if (!svg || !wf) return;
@@ -1986,16 +2144,20 @@
         const h = Math.max(180, maxRows * 68 + 30),
           w = Math.max(760, (maxCol + 1) * 195);
         svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        // Preserve dragged positions if they exist in window._nodePos
+        window._nodePos = window._nodePos || {};
         const pos = {};
         Object.entries(cols).forEach(([c, list]) => {
-          const x = 20 + Number(c) * 185,
+          const defaultX = 20 + Number(c) * 185,
             stepY = h / (list.length + 1);
           list.forEach((n, i) => {
             const nw = n.id === "START" ? 70 : 145,
               nh = 46;
+            const px = window._nodePos[n.id]?.x ?? defaultX;
+            const py = window._nodePos[n.id]?.y ?? stepY * (i + 1) - nh / 2;
             pos[n.id] = {
-              x,
-              y: stepY * (i + 1) - nh / 2,
+              x: px,
+              y: py,
               w: nw,
               h: nh,
               node: n,
@@ -2007,9 +2169,9 @@
           const a = pos[e.source],
             b = pos[e.target];
           if (a && b) {
-            html += `<path class="dag-edge ${e.when ? "cond" : ""}" d="M${a.x + a.w},${a.y + a.h / 2} L${b.x - 2},${b.y + b.h / 2}" marker-end="url(#arr-${svgId})"/>`;
+            html += `<path class="dag-edge ${e.when ? "cond" : ""}" id="edge-${e.source}-${e.target}" d="M${a.x + a.w},${a.y + a.h / 2} L${b.x - 2},${b.y + b.h / 2}" marker-end="url(#arr-${svgId})"/>`;
             if (e.when)
-              html += `<text class="edge-label" x="${(a.x + a.w + b.x) / 2}" y="${(a.y + b.y + a.h) / 2 - 5}" text-anchor="middle" font-size="9" fill="#94a3b8">${e.when}</text>`;
+              html += `<text class="edge-label" id="label-${e.source}-${e.target}" x="${(a.x + a.w + b.x) / 2}" y="${(a.y + b.y + a.h) / 2 - 5}" text-anchor="middle" font-size="9" fill="#94a3b8">${e.when}</text>`;
           }
         });
         Object.entries(pos).forEach(([id, p]) => {
@@ -2027,7 +2189,7 @@
                       : p.node.type === "transform"
                         ? "Script"
                         : p.node.model || "Agent";
-          html += `<g class="dag-node ${p.node._unlinked ? "standalone" : ""} ${p.node.type || ""}" id="${idPrefix}${id}" transform="translate(${p.x},${p.y})"><rect width="${p.w}" height="${p.h}"/><text class="title" x="${p.w / 2}" y="20" text-anchor="middle">${id.slice(0, 18)}</text><text class="sub" x="${p.w / 2}" y="35" text-anchor="middle">${sub.slice(0, 21)}</text></g>`;
+          html += `<g class="dag-node ${p.node._unlinked ? "standalone" : ""} ${p.node.type || ""}" id="${idPrefix}${id}" transform="translate(${p.x},${p.y})" onmousedown="window.startNodeDrag(event, '${id}', '${svgId}')" style="cursor:grab;"><rect width="${p.w}" height="${p.h}"/><text class="title" x="${p.w / 2}" y="20" text-anchor="middle">${id.slice(0, 18)}</text><text class="sub" x="${p.w / 2}" y="35" text-anchor="middle">${sub.slice(0, 21)}</text></g>`;
         });
         svg.innerHTML = html;
         if (svgId === "studioDagSvg") {
@@ -2048,6 +2210,68 @@
           }
         }
       }
+
+      window.startNodeDrag = function (e, id, svgId) {
+        e.preventDefault();
+        const svg = document.getElementById(svgId);
+        const node =
+          document.getElementById(svgId.replace("Svg", "") + "-" + id) ||
+          document.getElementById("cdag-" + id) ||
+          document.getElementById("sdag-" + id) ||
+          document.getElementById("dag-" + id);
+        if (!node) return;
+        node.style.cursor = "grabbing";
+        let pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        let ctm = svg.getScreenCTM().inverse();
+        let startPt = pt.matrixTransform(ctm);
+        const transform = node.transform.baseVal.getItem(0);
+        let startX = transform.matrix.e;
+        let startY = transform.matrix.f;
+
+        function onMove(me) {
+          pt.x = me.clientX;
+          pt.y = me.clientY;
+          let movePt = pt.matrixTransform(ctm);
+          let dx = movePt.x - startPt.x;
+          let dy = movePt.y - startPt.y;
+          let nx = startX + dx;
+          let ny = startY + dy;
+          node.setAttribute("transform", `translate(${nx},${ny})`);
+          window._nodePos[id] = { x: nx, y: ny };
+
+          // Re-route edges roughly
+          const w = id === "START" ? 70 : 145;
+          const h = 46;
+          (editingWf || activeWf).edges.forEach((ed) => {
+            if (ed.source === id || ed.target === id) {
+              const path = svg.querySelector(`#edge-${ed.source}-${ed.target}`);
+              if (path) {
+                const sPos = window._nodePos[ed.source] || { x: 20, y: 50 }; // approx fallback
+                const tPos = window._nodePos[ed.target] || { x: 200, y: 50 };
+                const sw = ed.source === "START" ? 70 : 145;
+                const pathStr = `M${sPos.x + sw},${sPos.y + h / 2} L${tPos.x - 2},${tPos.y + h / 2}`;
+                path.setAttribute("d", pathStr);
+                const lbl = svg.querySelector(
+                  `#label-${ed.source}-${ed.target}`,
+                );
+                if (lbl) {
+                  lbl.setAttribute("x", (sPos.x + sw + tPos.x) / 2);
+                  lbl.setAttribute("y", (sPos.y + tPos.y + h) / 2 - 5);
+                }
+              }
+            }
+          });
+        }
+        function onUp() {
+          node.style.cursor = "grab";
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        }
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      };
 
       function getDisplayNodes() {
         if (!activeWf || activeWf.mode === "enterprise_dag")
@@ -2194,6 +2418,28 @@
         }
       }
 
+      function pushChatFeed(agent, html, type = "system") {
+        const chatFeed = document.getElementById("chatFeed");
+        if (!chatFeed) return;
+        const msg = document.createElement("div");
+        msg.style.cssText =
+          type === "system"
+            ? "font-size:11px;color:var(--muted);font-style:italic;"
+            : type === "tool"
+              ? "font-size:11.5px;color:var(--blue);"
+              : type === "guard"
+                ? "font-size:11.5px;color:var(--amber);"
+                : "";
+        msg.innerHTML =
+          type !== "system" ? `<strong>${agent}:</strong> ${html}` : html;
+        chatFeed.appendChild(msg);
+        chatFeed.parentElement.scrollTop = chatFeed.parentElement.scrollHeight;
+
+        // Remove active chat-msg so new messages create a new block
+        const activeMsg = document.getElementById(`chat-msg-${agent}`);
+        if (activeMsg) activeMsg.removeAttribute("id");
+      }
+
       async function consumeSseStream(response) {
         const reader = response.body.getReader(),
           dec = new TextDecoder();
@@ -2207,92 +2453,179 @@
           for (const c of chunks) {
             if (!c.startsWith("data: ")) continue;
             const evt = JSON.parse(c.slice(6));
-            window.AegisViz?.onEvent(evt);
-            window.AegisUX?.onEvent(evt);
-            window.AegisProUX?.onEvent(evt);
-            window.AegisMCP?.onEvent(evt);
-            window.AegisExport?.onEvent(evt);
-            if (evt.type === "error") showError(evt.message);
-            else if (evt.type === "node_start") {
-              executedThisRun.add(evt.agent);
-              setNodeState(evt.agent, "active");
-            } else if (evt.type === "node_complete") {
-              if (!activePause || activePause.agent !== evt.agent)
-                setNodeState(evt.agent, "done");
-              const fm = document.getElementById(`foot-ms-${evt.agent}`);
-              if (fm) fm.textContent = `${evt.elapsed_ms} ms`;
-            } else if (evt.type === "tool") {
-              executedThisRun.add(evt.agent);
-              setNodeState(evt.agent, "active");
-            } else if (evt.type === "policy_guard") {
-              const el = document.getElementById(`tools-${evt.agent}`);
-              if (el) {
-                const d = document.createElement("div");
-                d.className = "tool-log guard";
-                d.textContent = `🛡 POLICY ${evt.verdict}: ${evt.reason}`;
-                el.appendChild(d);
-              }
-            } else if (evt.type === "message") {
-              executedThisRun.add(evt.agent);
-              const o = document.getElementById(`out-${evt.agent}`);
-              if (o) o.textContent += evt.text;
-            } else if (evt.type === "usage") {
-              document.getElementById("costTicker").textContent =
-                `${evt.total_tokens.toLocaleString()} tok · $${evt.total_cost_usd.toFixed(4)}`;
-              const ft = document.getElementById(`foot-tok-${evt.agent}`);
-              if (ft)
-                ft.textContent = `${evt.model} · ${(evt.input_tokens + evt.output_tokens).toLocaleString()} tok ($${evt.cost_usd.toFixed(4)})`;
-              const tkEl = document.getElementById("kpiTokens");
-              if (tkEl) tkEl.textContent = evt.total_tokens.toLocaleString();
-              const costEl = document.getElementById("kpiCost");
-              if (costEl)
-                costEl.textContent = `$${evt.total_cost_usd.toFixed(4)}`;
-            } else if (evt.type === "state_snapshot")
-              applyStateSnapshot(evt.state);
-            else if (evt.type === "hitl_pause") {
-              activePause = {
-                session_id: evt.session_id,
-                interrupt_id: evt.interrupt_id,
-                agent: evt.agent,
-              };
-              setNodeState(evt.agent, "paused");
-              document
-                .querySelectorAll(".runStateLabel")
-                .forEach((el) => (el.textContent = "PAUSED (CAB)"));
-              const p = evt.payload || {};
-              document.getElementById("hitlSessionBadge").textContent =
-                `Session: ${evt.session_id.slice(0, 8)}...`;
-              document.getElementById("hitlPart").value =
-                p.recommended_circuit || "";
-              document.getElementById("hitlSummary").innerHTML =
-                p.raw_message ||
-                (p.summary
-                  ? `<pre style="white-space:pre-wrap;margin:0;">${p.summary}</pre>`
-                  : `<div><strong>Change:</strong> ${p.change_id || "--"} | <strong>Route:</strong> ${p.route_taken || "--"}</div><div><strong>Proposed:</strong> ${p.proposed_circuit || "--"} → <strong>Recommended:</strong> <span style="color:#4ade80;font-weight:700;">${p.recommended_circuit || "--"}</span></div><div><strong>Annual Savings:</strong> $${Number(p.annual_savings_usd || 0).toLocaleString()}/yr</div><div><strong>Flags:</strong> ${(p.failure_reasons || []).join("; ") || "None"}</div>`);
-              document.getElementById("hitlPanel").classList.remove("hidden");
-            } else if (evt.type === "done") {
-              document
-                .querySelectorAll(".runStateLabel")
-                .forEach(
-                  (el) =>
-                    (el.textContent = evt.paused ? "PAUSED" : "COMPLETED"),
-                );
-              getDisplayNodes().forEach((n) => {
-                if (activePause && n.id === activePause.agent) return;
-                if (executedThisRun.has(n.id)) setNodeState(n.id, "done");
-                else if (!evt.paused) setNodeState(n.id, "skipped");
-              });
-              const jd = document.getElementById("dag-analysis_join");
-              if (jd) jd.setAttribute("class", "dag-node done");
-              if (window.AegisViz && window.AegisViz.getRunStartTs) {
-                const wall = Math.round(
-                  performance.now() - window.AegisViz.getRunStartTs(),
-                );
-                const latEl = document.getElementById("kpiLatency");
-                if (latEl) latEl.textContent = `${wall} ms`;
-              }
+            runEvents.push(evt);
+            processEvent(evt);
+          }
+        }
+      }
+
+      function processEvent(evt) {
+        window.AegisViz?.onEvent(evt);
+        window.AegisUX?.onEvent(evt);
+        window.AegisProUX?.onEvent(evt);
+        window.AegisMCP?.onEvent(evt);
+        window.AegisExport?.onEvent(evt);
+        if (evt.type === "error") showError(evt.message);
+        else if (evt.type === "node_start") {
+          executedThisRun.add(evt.agent);
+          setNodeState(evt.agent, "active");
+          pushChatFeed(evt.agent, "🏁 Started execution...", "system");
+        } else if (evt.type === "node_complete") {
+          if (!activePause || activePause.agent !== evt.agent)
+            setNodeState(evt.agent, "done");
+          const fm = document.getElementById(`foot-ms-${evt.agent}`);
+          if (fm) fm.textContent = `${evt.elapsed_ms} ms`;
+          pushChatFeed(
+            evt.agent,
+            `✅ Completed in ${evt.elapsed_ms}ms`,
+            "system",
+          );
+          const o = document.getElementById(`out-${evt.agent}`);
+          if (o && !o.dataset.formatted && window.marked && window.DOMPurify) {
+            const raw = o.textContent;
+            o.innerHTML = DOMPurify.sanitize(marked.parse(raw));
+            o.dataset.formatted = "1";
+            if (window.mermaid)
+              mermaid
+                .run({ nodes: o.querySelectorAll(".language-mermaid") })
+                .catch(() => {});
+          }
+        } else if (evt.type === "tool") {
+          executedThisRun.add(evt.agent);
+          setNodeState(evt.agent, "active");
+          pushChatFeed(
+            evt.agent,
+            `🛠 Calling tool <code>${evt.tool}</code>`,
+            "tool",
+          );
+        } else if (evt.type === "policy_guard") {
+          const el = document.getElementById(`tools-${evt.agent}`);
+          if (el) {
+            const d = document.createElement("div");
+            d.className = "tool-log guard";
+            d.textContent = `🛡 POLICY ${evt.verdict}: ${evt.reason}`;
+            el.appendChild(d);
+          }
+          pushChatFeed(
+            evt.agent,
+            `🛡 POLICY ${evt.verdict}: ${evt.reason}`,
+            "guard",
+          );
+        } else if (evt.type === "message") {
+          executedThisRun.add(evt.agent);
+          const o = document.getElementById(`out-${evt.agent}`);
+          if (o) o.textContent += evt.text;
+
+          // Append to chat feed stream
+          let cfd = document.getElementById(`chat-msg-${evt.agent}`);
+          if (!cfd) {
+            cfd = document.createElement("div");
+            cfd.id = `chat-msg-${evt.agent}`;
+            cfd.innerHTML = `<strong>${evt.agent}:</strong> <span class="chat-text"></span>`;
+            cfd.style.cssText =
+              "background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;word-break:break-word;";
+            const chatFeed = document.getElementById("chatFeed");
+            if (chatFeed) {
+              chatFeed.appendChild(cfd);
+              chatFeed.parentElement.scrollTop =
+                chatFeed.parentElement.scrollHeight;
             }
           }
+          const txtEl = cfd.querySelector(".chat-text");
+          if (txtEl) txtEl.textContent += evt.text;
+        } else if (evt.type === "usage") {
+          document.getElementById("costTicker").textContent =
+            `${evt.total_tokens.toLocaleString()} tok · $${evt.total_cost_usd.toFixed(4)}`;
+          const ft = document.getElementById(`foot-tok-${evt.agent}`);
+          if (ft)
+            ft.textContent = `${evt.model} · ${(evt.input_tokens + evt.output_tokens).toLocaleString()} tok ($${evt.cost_usd.toFixed(4)})`;
+          const tkEl = document.getElementById("kpiTokens");
+          if (tkEl) tkEl.textContent = evt.total_tokens.toLocaleString();
+          const costEl = document.getElementById("kpiCost");
+          if (costEl) costEl.textContent = `$${evt.total_cost_usd.toFixed(4)}`;
+        } else if (evt.type === "state_snapshot") applyStateSnapshot(evt.state);
+        else if (evt.type === "hitl_pause") {
+          activePause = {
+            session_id: evt.session_id,
+            interrupt_id: evt.interrupt_id,
+            agent: evt.agent,
+          };
+          setNodeState(evt.agent, "paused");
+          document
+            .querySelectorAll(".runStateLabel")
+            .forEach((el) => (el.textContent = "PAUSED (CAB)"));
+          const p = evt.payload || {};
+          document.getElementById("hitlSessionBadge").textContent =
+            `Session: ${evt.session_id.slice(0, 8)}...`;
+          document.getElementById("hitlPart").value =
+            p.recommended_circuit || "";
+          document.getElementById("hitlSummary").innerHTML =
+            p.raw_message ||
+            (p.summary
+              ? `<pre style="white-space:pre-wrap;margin:0;">${p.summary}</pre>`
+              : `<div><strong>Change:</strong> ${p.change_id || "--"} | <strong>Route:</strong> ${p.route_taken || "--"}</div><div><strong>Proposed:</strong> ${p.proposed_circuit || "--"} → <strong>Recommended:</strong> <span style="color:#4ade80;font-weight:700;">${p.recommended_circuit || "--"}</span></div><div><strong>Annual Savings:</strong> $${Number(p.annual_savings_usd || 0).toLocaleString()}/yr</div><div><strong>Flags:</strong> ${(p.failure_reasons || []).join("; ") || "None"}</div>`);
+          document.getElementById("hitlPanel").classList.remove("hidden");
+          const tt = document.getElementById("timeTravelContainer");
+          if (tt) {
+            tt.classList.remove("hidden");
+            document.getElementById("timeTravelScrubber").max =
+              runEvents.length - 1;
+            document.getElementById("timeTravelScrubber").value =
+              runEvents.length - 1;
+          }
+        } else if (evt.type === "done") {
+          document
+            .querySelectorAll(".runStateLabel")
+            .forEach(
+              (el) => (el.textContent = evt.paused ? "PAUSED" : "COMPLETED"),
+            );
+          getDisplayNodes().forEach((n) => {
+            if (activePause && n.id === activePause.agent) return;
+            if (executedThisRun.has(n.id)) setNodeState(n.id, "done");
+            else if (!evt.paused) setNodeState(n.id, "skipped");
+          });
+          const jd = document.getElementById("dag-analysis_join");
+          if (jd) jd.setAttribute("class", "dag-node done");
+          if (window.AegisViz && window.AegisViz.getRunStartTs) {
+            const wall = Math.round(
+              performance.now() - window.AegisViz.getRunStartTs(),
+            );
+            const latEl = document.getElementById("kpiLatency");
+            if (latEl) latEl.textContent = `${wall} ms`;
+          }
+          const tt = document.getElementById("timeTravelContainer");
+          if (tt) {
+            tt.classList.remove("hidden");
+            document.getElementById("timeTravelScrubber").max =
+              runEvents.length - 1;
+            document.getElementById("timeTravelScrubber").value =
+              runEvents.length - 1;
+          }
+        }
+      }
+
+      let runEvents = [];
+
+      function onTimeTravel(val) {
+        const targetIdx = parseInt(val, 10);
+        document.getElementById("timeTravelLabel").textContent =
+          targetIdx === runEvents.length - 1
+            ? "Live"
+            : `Replaying event ${targetIdx + 1} of ${runEvents.length}`;
+
+        // Reset state
+        executedThisRun.clear();
+        activePause = null;
+        lastStateSnapshot = {};
+        const chatFeed = document.getElementById("chatFeed");
+        if (chatFeed) chatFeed.innerHTML = "";
+
+        // Re-render empty cards
+        renderCommandCenter();
+
+        // Replay events up to target index
+        for (let i = 0; i <= targetIdx; i++) {
+          if (runEvents[i]) processEvent(runEvents[i]);
         }
       }
 
@@ -2300,6 +2633,9 @@
         const prompt = document.getElementById("prompt").value.trim();
         if (!prompt || !activeWf) return;
         resetRunUI();
+        runEvents = [];
+        const tt = document.getElementById("timeTravelContainer");
+        if (tt) tt.classList.add("hidden");
         const btn = document.getElementById("runBtn");
         btn.disabled = true;
         try {
@@ -2428,8 +2764,10 @@
           card.className = "card";
           const typeBadgeStyles = {
             agent: "background:#ede9fe;color:#6b21a8;border:1px solid #d8b4fe;",
-            router: "background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;",
-            transform: "background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;",
+            router:
+              "background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;",
+            transform:
+              "background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;",
             hitl: "background:#fef3c7;color:#b45309;border:1px solid #fde68a;",
             join: "background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;",
           };
@@ -2629,7 +2967,8 @@
             id,
             type: "hitl",
             description: "Human approval sign-off gate.",
-            instruction: "Operator approval required to proceed with deployment.",
+            instruction:
+              "Operator approval required to proceed with deployment.",
           });
         } else if (type === "join") {
           editingWf.nodes.push({
@@ -2643,7 +2982,8 @@
             id,
             type: "agent",
             model: meta.models[0],
-            instruction: "Analyze the input thoroughly and structure key recommendations.",
+            instruction:
+              "Analyze the input thoroughly and structure key recommendations.",
             tools: [],
             output_key: `${id}_out`,
           });
@@ -2720,28 +3060,96 @@
           body.appendChild(tr);
         });
       }
+      let lastEvalResults = null;
       async function runEvalSuite() {
         const btn = document.getElementById("evalBtn");
         btn.disabled = true;
         document.getElementById("evalSummary").textContent =
-          "Running 3 golden ISP scenarios...";
+          "Running test cases...";
         const body = document.getElementById("evalBody");
         body.innerHTML = "";
         try {
-          const data = await (
-            await fetch("/api/eval", { method: "POST" })
-          ).json();
-          document.getElementById("evalSummary").textContent =
-            `Scorecard: ${data.passed} / ${data.total} Passed`;
-          document.getElementById("evalSummary").style.color =
-            data.passed === data.total ? "var(--green)" : "var(--red)";
-          (data.results || []).forEach((r) => {
+          const payload = {
+            workflow_id: activeWf ? activeWf.id : "isp_core_change_control",
+            test_cases: [
+              {
+                id: "PR-SEC-412",
+                prompt:
+                  "Review PR #412: FastAPI endpoint with raw SQL execution: cursor.execute(f'SELECT * FROM users WHERE id = {user_id}')",
+                assertions: [
+                  {
+                    state_key: "gatekeeper_summary.route",
+                    expected_value: "REMEDIATE",
+                    match_type: "exact",
+                  },
+                ],
+              },
+              {
+                id: "PR-SEC-415",
+                prompt:
+                  "Review PR #415: Clean, sanitized Pydantic model refactor with parameterized queries and 100% test coverage.",
+                assertions: [
+                  {
+                    state_key: "gatekeeper_summary.route",
+                    expected_value: "APPROVE",
+                    match_type: "exact",
+                  },
+                ],
+              },
+            ],
+          };
+          const res = await fetch("/api/eval", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          lastEvalResults = data.results || [];
+          document.getElementById("evalSummary").innerHTML =
+            `<strong>${data.passed}/${data.total} Passed</strong>. ` +
+            (data.passed < data.total
+              ? `<button class="btn btn-secondary" onclick="optimizeWorkflow()">✨ Auto-Optimize Prompts</button>`
+              : ``);
+          lastEvalResults.forEach((r) => {
             const tr = document.createElement("tr");
-            tr.innerHTML = `<td><strong>${r.change_id}</strong></td><td>${r.title}</td><td><span class="badge" style="background:${r.passed ? "#dcfce7" : "#fee2e2"};color:${r.passed ? "#15803d" : "#b91c1c"};">${r.passed ? "PASS" : "FAIL"}</span></td><td>${r.expected_route} → <strong>${r.actual_route}</strong></td><td>${r.expected_alternative || "None"} → <strong>${r.actual_alternative || "None"}</strong></td><td>${r.latency_ms} ms</td>`;
+            tr.innerHTML = `<td><strong>${r.scenario}</strong></td><td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${r.prompt}">${r.prompt}</td><td><span class="badge" style="background:${r.passed ? "#dcfce7" : "#fee2e2"};color:${r.passed ? "#15803d" : "#b91c1c"};">${r.passed ? "PASS" : "FAIL"}</span></td><td style="font-size:11px;">${r.error ? r.error : r.assertions.map((a) => `${a.key}: <strong>${a.actual}</strong> (Expected ${a.expected})`).join("<br>")}</td><td>${r.latency_ms} ms</td>`;
             body.appendChild(tr);
           });
+        } catch (e) {
+          showError("Eval failed: " + e.message);
         } finally {
           btn.disabled = false;
+        }
+      }
+
+      async function optimizeWorkflow() {
+        if (!lastEvalResults || !activeWf) return;
+        const failed = lastEvalResults.filter((r) => !r.passed);
+        if (!failed.length) return;
+        window.AegisUX?.toast?.("Optimizing workflow...", "info");
+        try {
+          const res = await fetch("/api/eval/optimize", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              workflow_id: activeWf.id,
+              failed_results: failed,
+            }),
+          });
+          const data = await res.json();
+          if (data.status === "optimized") {
+            window.AegisUX?.toast?.("Workflow optimized successfully!", "ok");
+            await loadWorkflowList();
+            document.getElementById("evalSummary").innerHTML +=
+              " <span style='color:var(--green);'>✓ Applied! Re-run evals.</span>";
+          } else {
+            window.AegisUX?.toast?.(
+              "No optimization needed or possible.",
+              "warn",
+            );
+          }
+        } catch (e) {
+          showError("Optimization failed: " + e.message);
         }
       }
       window.addEventListener("aegis-restore-pause", (e) => {

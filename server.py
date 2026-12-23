@@ -300,6 +300,14 @@ async def api_list_workflows():
     return {"workflows": list_all_workflows()}
 
 
+from agent_studio.exporter import export_workflow_to_python
+
+@app.get("/api/workflows/{wf_id}/export")
+async def api_export_workflow(wf_id: str):
+    wf = load_workflow(wf_id)
+    code = export_workflow_to_python(wf)
+    return {"code": code}
+
 @app.get("/api/workflows/{wf_id}")
 async def api_get_workflow(wf_id: str):
     return load_workflow(wf_id)
@@ -709,3 +717,53 @@ async def run_reliability_eval(req: RunEvalRequest):
         except Exception as exc:
             results.append({"scenario": tc.id, "prompt": tc.prompt, "passed": False, "error": str(exc), "latency_ms": int((time.perf_counter() - t0) * 1000)})
     return {"total": len(results), "passed": sum(1 for r in results if r.get("passed")), "results": results}
+
+
+class OptimizeRequest(BaseModel):
+    workflow_id: str
+    failed_results: list[dict]
+
+@app.post("/api/eval/optimize")
+async def optimize_workflow_prompts(req: OptimizeRequest):
+    wf = load_workflow(req.workflow_id)
+    if not req.failed_results:
+        return {"status": "no_optimization_needed"}
+    
+    # We create an ad-hoc Agent to act as the Meta-Optimizer
+    from google.adk import Agent
+    import json
+    
+    optimizer = Agent(
+        name="meta_optimizer",
+        model="gemini-3.8-flash",
+        instruction="You are an expert AI workflow architect. Analyze the workflow definition and the failed evaluation assertions. Rewrite the 'instruction' fields of the nodes to fix the failures. Return ONLY valid JSON matching the format of the provided nodes array."
+    )
+    
+    prompt = f"Original Nodes:\n{json.dumps(wf.get('nodes', []), indent=2)}\n\nFailed Evals:\n{json.dumps(req.failed_results, indent=2)}\n\nOutput only the updated JSON array of nodes."
+    
+    try:
+        from google.adk.runners import Runner
+        from google.adk import Workflow
+        wf_opt = Workflow(name="opt", edges=[("START", optimizer)])
+        ev = await Runner(wf_opt).run(prompt)
+        raw_out = ev.output
+        if "```json" in raw_out:
+            raw_out = raw_out.split("```json")[1].split("```")[0]
+        elif "```" in raw_out:
+            raw_out = raw_out.split("```")[1].split("```")[0]
+            
+        updated_nodes = json.loads(raw_out.strip())
+        
+        # Merge updates
+        node_map = {n["id"]: n for n in updated_nodes if "id" in n}
+        for n in wf["nodes"]:
+            if n["id"] in node_map and "instruction" in node_map[n["id"]]:
+                n["instruction"] = node_map[n["id"]]["instruction"]
+                
+        wf["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
+        path = WORKFLOWS_DIR / f"{req.workflow_id}.json"
+        path.write_text(json.dumps(wf, indent=2), encoding="utf-8")
+        
+        return {"status": "optimized", "workflow": wf}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Optimization failed: {exc}")
