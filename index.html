@@ -1121,16 +1121,7 @@
             <span
               ><strong>DYNAMIC MULTI-AGENT WORKFLOW DAG TOPOLOGY</strong></span
             >
-            <div style="display: flex; gap: 8px; align-items: center">
-              <button
-                class="btn btn-secondary"
-                style="padding: 3px 9px; font-size: 11px"
-                onclick="window.resetCanvasPositions('customDagSvg')"
-              >
-                ⚡ Auto-Align Canvas
-              </button>
-              <span class="runStateLabel">IDLE</span>
-            </div>
+            <span class="runStateLabel">IDLE</span>
           </div>
           <svg id="customDagSvg"></svg>
         </div>
@@ -1585,18 +1576,9 @@
         <div class="dag-wrapper" id="studioPreviewWrapper">
           <div class="dag-header">
             <span><strong>LIVE GRAPH PREVIEW</strong></span>
-            <div style="display: flex; gap: 8px; align-items: center">
-              <button
-                class="btn btn-secondary"
-                style="padding: 3px 9px; font-size: 11px"
-                onclick="window.resetCanvasPositions('studioDagSvg')"
-              >
-                ⚡ Auto-Align Canvas
-              </button>
-              <span style="font-size: 11.5px; color: #94a3b8"
-                >Click to select · Drag to arrange</span
-              >
-            </div>
+            <span style="font-size: 11.5px; color: #94a3b8"
+              >Click any node to select or configure</span
+            >
           </div>
           <svg id="studioDagSvg" style="width: 100%; height: 185px"></svg>
           <div id="studioSelectedBar" class="studio-sel-bar"></div>
@@ -2214,16 +2196,6 @@
         return `M${sX},${sY} C${sX + dx},${sY} ${tX - dx},${tY} ${tX},${tY}`;
       }
 
-      window.resetCanvasPositions = function (svgId) {
-        window._nodePos = {};
-        if (svgId === "studioDagSvg" && window.editingWf) {
-          drawDynamicGraph("studioDagSvg", window.editingWf, "cdag-");
-        } else if (window.activeWf) {
-          drawDynamicGraph("customDagSvg", window.activeWf, "cdag-");
-        }
-        window.AegisUX?.toast?.("Canvas layout auto-aligned", "ok");
-      };
-
       function drawDynamicGraph(svgId, wf, idPrefix = "cdag-") {
         const svg = document.getElementById(svgId);
         if (!svg || !wf) return;
@@ -2251,37 +2223,22 @@
         const h = Math.max(180, maxRows * 68 + 30),
           w = Math.max(760, (maxCol + 1) * 195);
         svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        svg.style.height = `${Math.min(320, Math.max(185, h))}px`;
 
-        // Maintain global node coordinate registry
-        window._nodePos = window._nodePos || {};
         const pos = {};
         Object.entries(cols).forEach(([c, list]) => {
-          const defaultX = 25 + Number(c) * 190,
+          const x = 25 + Number(c) * 190,
             stepY = h / (list.length + 1);
           list.forEach((n, i) => {
             const nw = n.id === "START" ? 70 : 145,
               nh = 46;
-            let px = window._nodePos[n.id]?.x;
-            let py = window._nodePos[n.id]?.y;
-            if (
-              typeof px !== "number" ||
-              isNaN(px) ||
-              px < 5 ||
-              px > w - nw - 5
-            ) {
-              px = defaultX;
-            }
-            if (
-              typeof py !== "number" ||
-              isNaN(py) ||
-              py < 5 ||
-              py > h - nh - 5
-            ) {
-              py = Math.round(stepY * (i + 1) - nh / 2);
-            }
-            pos[n.id] = { x: px, y: py, w: nw, h: nh, node: n };
-            // Ensure every node is saved in window._nodePos so edges never fail
-            window._nodePos[n.id] = { x: px, y: py, w: nw, h: nh };
+            pos[n.id] = {
+              x,
+              y: Math.round(stepY * (i + 1) - nh / 2),
+              w: nw,
+              h: nh,
+              node: n,
+            };
           });
         });
 
@@ -2316,7 +2273,7 @@
                       : p.node.type === "transform"
                         ? "Script"
                         : p.node.model || "Agent";
-          html += `<g class="dag-node ${p.node._unlinked ? "standalone" : ""} ${p.node.type || ""}" id="${idPrefix}${id}" transform="translate(${p.x},${p.y})" onmousedown="window.startNodeDrag(event, '${id}', '${svgId}', '${idPrefix}')" style="cursor:grab;"><rect width="${p.w}" height="${p.h}"/><text class="title" x="${p.w / 2}" y="20" text-anchor="middle">${id.slice(0, 18)}</text><text class="sub" x="${p.w / 2}" y="35" text-anchor="middle">${sub.slice(0, 21)}</text></g>`;
+          html += `<g class="dag-node ${p.node._unlinked ? "standalone" : ""} ${p.node.type || ""}" id="${idPrefix}${id}" transform="translate(${p.x},${p.y})" style="cursor:pointer;"><rect width="${p.w}" height="${p.h}"/><text class="title" x="${p.w / 2}" y="20" text-anchor="middle">${id.slice(0, 18)}</text><text class="sub" x="${p.w / 2}" y="35" text-anchor="middle">${sub.slice(0, 21)}</text></g>`;
         });
         svg.innerHTML = html;
         if (svgId === "studioDagSvg") {
@@ -2337,105 +2294,6 @@
           }
         }
       }
-
-      window.startNodeDrag = function (e, id, svgId, idPrefix) {
-        if (e.button !== 0) return;
-        const svg = document.getElementById(svgId);
-        if (!svg) return;
-        const node = document.getElementById(`${idPrefix || "cdag-"}${id}`);
-        if (!node) return;
-
-        const startClientX = e.clientX;
-        const startClientY = e.clientY;
-        let isDragging = false;
-
-        const nodeData = window._nodePos[id] || { x: 20, y: 20, w: 145, h: 46 };
-        const initX = nodeData.x;
-        const initY = nodeData.y;
-        const nw = nodeData.w || (id === "START" ? 70 : 145);
-        const nh = nodeData.h || 46;
-
-        const svgRect = svg.getBoundingClientRect();
-        const vb = svg.viewBox.baseVal || { width: 1000, height: 600 };
-        const scaleX = vb.width / (svgRect.width || 1);
-        const scaleY = vb.height / (svgRect.height || 1);
-
-        function onMove(me) {
-          const diffX = (me.clientX - startClientX) * scaleX;
-          const diffY = (me.clientY - startClientY) * scaleY;
-
-          if (!isDragging) {
-            if (
-              Math.hypot(me.clientX - startClientX, me.clientY - startClientY) <
-              4
-            )
-              return;
-            isDragging = true;
-            node.style.cursor = "grabbing";
-          }
-
-          const clampedX = Math.max(
-            8,
-            Math.min(vb.width - nw - 8, Math.round(initX + diffX)),
-          );
-          const clampedY = Math.max(
-            8,
-            Math.min(vb.height - nh - 8, Math.round(initY + diffY)),
-          );
-
-          node.setAttribute("transform", `translate(${clampedX},${clampedY})`);
-          window._nodePos[id] = {
-            ...window._nodePos[id],
-            x: clampedX,
-            y: clampedY,
-          };
-
-          const curWf =
-            (svgId === "studioDagSvg" ? window.editingWf : window.activeWf) ||
-            {};
-          (curWf.edges || []).forEach((ed) => {
-            if (ed.source === id || ed.target === id) {
-              const srcP = window._nodePos[ed.source];
-              const tgtP = window._nodePos[ed.target];
-              if (srcP && tgtP) {
-                const pathEl = svg.querySelector(
-                  `#edge-${ed.source}-${ed.target}`,
-                );
-                if (pathEl) {
-                  pathEl.setAttribute(
-                    "d",
-                    computeCurvedEdge(
-                      srcP.x + srcP.w,
-                      srcP.y + srcP.h / 2,
-                      tgtP.x - 2,
-                      tgtP.y + tgtP.h / 2,
-                    ),
-                  );
-                }
-                const lblEl = svg.querySelector(
-                  `#label-${ed.source}-${ed.target}`,
-                );
-                if (lblEl) {
-                  lblEl.setAttribute("x", (srcP.x + srcP.w + tgtP.x) / 2);
-                  lblEl.setAttribute("y", (srcP.y + tgtP.y + nh) / 2 - 5);
-                }
-              }
-            }
-          });
-        }
-
-        function onUp(ue) {
-          window.removeEventListener("mousemove", onMove);
-          window.removeEventListener("mouseup", onUp);
-          node.style.cursor = "grab";
-          if (isDragging) {
-            ue.stopPropagation();
-          }
-        }
-
-        window.addEventListener("mousemove", onMove);
-        window.addEventListener("mouseup", onUp);
-      };
 
       function getDisplayNodes() {
         if (!activeWf || activeWf.mode === "enterprise_dag")

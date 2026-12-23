@@ -14,7 +14,8 @@
       "tools": [
         "lookup_network_topology"
       ],
-      "output_key": "noc_blast"
+      "output_key": "noc_blast",
+      "_unlinked": false
     },
     {
       "id": "rpki_manrs_auditor",
@@ -24,7 +25,8 @@
       "tools": [
         "check_bgp_and_sla_compliance"
       ],
-      "output_key": "noc_sla"
+      "output_key": "noc_sla",
+      "_unlinked": false
     },
     {
       "id": "scrubbing_reroute_commander",
@@ -34,7 +36,8 @@
       "tools": [
         "check_alternate_paths_and_circuits"
       ],
-      "output_key": "noc_failover"
+      "output_key": "noc_failover",
+      "_unlinked": false
     }
   ],
   "edges": [
@@ -50,5 +53,7 @@
       "source": "rpki_manrs_auditor",
       "target": "scrubbing_reroute_commander"
     }
-  ]
+  ],
+  "workflow_name": "isp_peering_ddos_triage",
+  "updated_at": "2026-12-23 19:17 UTC"
 }
