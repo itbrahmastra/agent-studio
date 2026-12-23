@@ -185,6 +185,22 @@ Agent Studio includes rich example workflows that demonstrate various multi-agen
 
 ---
 
+## Citing Agent Studio
+
+If you use Agent Studio in your research or projects, please cite us:
+
+```bibtex
+@misc{agentstudio2026,
+  title={{Agent Studio: Multi-Agent Workflow Orchestration and Visual Control Plane}},
+  author={itbrahmastra},
+  year={2026},
+  howpublished={\url{https://github.com/itbrahmastra/agent-studio}},
+  url={https://github.com/itbrahmastra/agent-studio}
+}
+```
+
+---
+
 ## License
 
 This project is licensed under the **PolyForm Noncommercial License 1.0.0** ([LICENSE](LICENSE)).
