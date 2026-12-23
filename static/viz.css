@@ -1,4 +1,4 @@
-/* AegisPLM Live Animation & Waterfall Styles */
+/* Agent Studio Live Animation & Waterfall Styles */
 .dag-wrapper { position: relative; background: radial-gradient(circle at top right, #16223a, #0b1120 70%); }
 .dag-controls { display: flex; gap: 8px; align-items: center; }
 .dag-chip { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 3px 9px; border-radius: 6px; font-size: 11px; cursor: pointer; font-weight: 600; }

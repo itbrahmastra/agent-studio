@@ -42,7 +42,7 @@
 ├── index.html                # Single-page visual control plane & interactive DAG console
 ├── LICENSE                   # PolyForm Noncommercial License 1.0.0
 ├── mcp_servers.json          # Configuration file for external MCP servers
-├── plm_eco_demo/             # Core multi-agent orchestration package
+├── agent_studio/             # Core multi-agent orchestration package
 │   ├── agent.py              # Google ADK workflow compiler, node runners & guardrails
 │   ├── catalog.py            # Network topology, mock DBs, starter workflows & pricing models
 │   ├── sandbox_and_mcp.py    # MCP tool discovery, execution & secure Python sandbox
@@ -105,7 +105,7 @@
 4. **Configure environment variables**:
    Copy the example `.env` file and supply your credentials:
    ```bash
-   cp plm_eco_demo/.env.example plm_eco_demo/.env
+   cp agent_studio/.env.example agent_studio/.env
    ```
 
    - **Using Google AI Studio**:

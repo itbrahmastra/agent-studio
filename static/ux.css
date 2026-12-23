@@ -1,4 +1,4 @@
-/* AegisPLM UX Polish Layer (All 7 Enhancements) */
+/* Agent Studio UX Polish Layer (All 7 Enhancements) */
 .navbar { position: sticky; top: 0; z-index: 40; box-shadow: 0 4px 16px rgba(15,23,42,0.22); }
 .pending-pill { background: #451a03; color: #fde68a; border: 1px solid #f59e0b; padding: 6px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .pending-pill:hover { background: #78350f; }

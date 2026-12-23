@@ -19,15 +19,16 @@ from google.adk.sessions import InMemorySessionService
 from google.genai import types
 from pydantic import BaseModel
 
-load_dotenv("plm_eco_demo/.env", override=True)
+load_dotenv(".env", override=True)
+load_dotenv("agent_studio/.env", override=True)
 
-from plm_eco_demo.workflow_generator import generate_workflow_from_prompt
-from plm_eco_demo.sandbox_and_mcp import (  # noqa: E402
+from agent_studio.workflow_generator import generate_workflow_from_prompt
+from agent_studio.sandbox_and_mcp import (  # noqa: E402
     discover_mcp_tools,
     load_mcp_servers,
     save_mcp_servers,
 )
-from plm_eco_demo.agent import (  # noqa: E402
+from agent_studio.agent import (  # noqa: E402
     AVAILABLE_MODELS,
     DEFAULT_MODEL,
     DEMO_SCENARIOS,
